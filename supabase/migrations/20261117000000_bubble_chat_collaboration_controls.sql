@@ -484,6 +484,10 @@ begin
     where rm.room_id=p_room_id and rm.user_id=p_user_id) then
     raise exception 'User is not a member of this room';
   end if;
+  if exists(select 1 from public.room_member_roles rr
+    where rr.room_id=p_room_id and rr.user_id=p_user_id and rr.role='owner') then
+    raise exception 'The room owner role cannot be changed';
+  end if;
   insert into public.room_member_roles(room_id,user_id,role,assigned_by)
   values(p_room_id,p_user_id,p_role,(select auth.uid()))
   on conflict(room_id,user_id) do update set role=excluded.role,assigned_by=excluded.assigned_by;
