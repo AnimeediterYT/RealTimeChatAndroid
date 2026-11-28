@@ -11,10 +11,10 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
   @Override public void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
-    startOrRequestOverlay();
+    requestOverlayPermissionIfNeeded();
   }
 
-  private void startOrRequestOverlay() {
+  private void requestOverlayPermissionIfNeeded() {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
       new AlertDialog.Builder(this)
         .setTitle("Enable floating chat?")
@@ -26,7 +26,6 @@ public class MainActivity extends BridgeActivity {
         .show();
       return;
     }
-    startService(new Intent(this, OverlayService.class));
   }
 
   @Override protected void onResume() {
