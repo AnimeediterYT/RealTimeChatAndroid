@@ -45,16 +45,20 @@ select ok((select sender_id='10000000-0000-4000-8000-000000000001'
   and sender_name='Guest A' and channel_id is not null
   from public.chat_messages where room_id='TST001' limit 1),
   'message sender and default channel are assigned by database trigger');
-select lives_ok($select public.set_room_member_role('TST001','10000000-0000-4000-8000-000000000002','moderator')$,
-  'room owner can promote a member to moderator');
 select is((select role from public.room_member_roles where room_id='TST001' and user_id='10000000-0000-4000-8000-000000000002'),
   'moderator','moderator assignment is persisted');
-select throws_ok($select public.set_room_member_role('TST001','10000000-0000-4000-8000-000000000001','member')$,
+select throws_ok('select public.set_room_member_role(''TST001'',''10000000-0000-4000-8000-000000000001'',''member'')',
   'P0001',null,'room owner cannot demote their own owner role');
 
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated","is_anonymous":true}',true);
 select is(public.join_chat_room('TST001','Guest B'),'TST001','second guest joins room');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated","is_anonymous":true}',true);
+select lives_ok('select public.set_room_member_role(''TST001'',''10000000-0000-4000-8000-000000000002'',''moderator'')','room owner can promote a member to moderator');
+select is((select role from public.room_member_roles where room_id='TST001' and user_id='10000000-0000-4000-8000-000000000002'),'moderator','moderator assignment is persisted');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated","is_anonymous":true}',true);
 select is((public.create_room_channel('TST001','moderated-chat','text')).slug,'moderated-chat',
   'moderator can create a text channel');
 select is((select count(*)::int from public.chat_messages where room_id='TST001'),1,
@@ -71,8 +75,7 @@ select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001'
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated","is_anonymous":true}',true);
 select is(public.create_chat_room('TST002','Guest A'),'TST002','owner can create a second test room');
 select throws_ok(
-  $insert into public.chat_messages(room_id,sender_name,body,parent_message_id)
-    select 'TST002','Forged','cross-room reply',id from public.chat_messages where room_id='TST001' limit 1$,
+  'insert into public.chat_messages(room_id,sender_name,body,parent_message_id) select ''TST002'',''Forged'',''cross-room reply'',id from public.chat_messages where room_id=''TST001'' limit 1',
   'P0001',null,'cross-room thread replies are rejected'
 );
 
@@ -111,7 +114,7 @@ select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-00000000
 insert into public.chat_messages(room_id,sender_name,body)
 select 'TST001','Forged', 'burst ' || n from generate_series(1,7) n;
 select throws_ok(
-  $insert into public.chat_messages(room_id,sender_name,body) values('TST001','Forged','too many')$,
+  'insert into public.chat_messages(room_id,sender_name,body) values(''TST001'',''Forged'',''too many'')',
   'P0001',null,'room message burst limit rejects the ninth message in ten seconds'
 );
 
