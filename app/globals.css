@@ -609,3 +609,32 @@ html,body{background:#0d1020;color:#e8eaf4}
 .saved-room-list .sidebar-link{min-height:34px}
 .saved-room-list .sidebar-link .channel-topic-hint{font-size:9px}
 @media(max-width:700px){.saved-room-list .sidebar-link{min-height:42px}}
+
+.rail-unread-count{
+  position:absolute;
+  top:-4px;
+  right:-5px;
+  min-width:17px;
+  height:17px;
+  padding:0 4px;
+  display:grid;
+  place-items:center;
+  border:2px solid #0d1020;
+  border-radius:99px;
+  background:#df637c;
+  color:#fff;
+  font-size:9px;
+  font-weight:800;
+  line-height:1;
+}
+.room-unread-badge{
+  margin-left:auto;
+  min-width:19px;
+  padding:2px 5px;
+  border-radius:99px;
+  background:#df637c;
+  color:#fff;
+  font-size:9px;
+  font-weight:800;
+  text-align:center;
+}
