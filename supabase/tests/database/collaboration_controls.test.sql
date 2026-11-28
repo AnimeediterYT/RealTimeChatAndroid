@@ -1,7 +1,7 @@
 create extension if not exists pgtap with schema extensions;
 
 begin;
-select plan(16);
+select plan(22);
 
 select has_table('public','user_blocks','block list table exists');
 select has_table('public','notifications','in-app notifications table exists');
@@ -18,7 +18,7 @@ select ok(not has_table_privilege('anon','public.chat_messages','SELECT'),'anon 
 select ok(not has_table_privilege('anon','public.chat_messages','INSERT'),'anon role cannot insert room messages directly');
 select ok(not has_function_privilege('anon','public.create_chat_room(text,text)','EXECUTE'),'anon role cannot call room creation RPC');
 select ok(has_function_privilege('authenticated','public.create_chat_room(text,text)','EXECUTE'),'authenticated sessions can create rooms through RPC');
-select ok(not has_function_privilege('anon','public.private_member(uuid)','EXECUTE'),'legacy public membership oracle is unavailable');
+select ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='private_member'),'legacy public membership oracle is unavailable');
 
 -- Create disposable anonymous Auth identities. All data is rolled back at end.
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,
