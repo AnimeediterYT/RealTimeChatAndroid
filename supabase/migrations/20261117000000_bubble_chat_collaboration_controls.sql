@@ -323,12 +323,7 @@ for insert to authenticated with check (
 );
 drop policy if exists chat_attachments_metadata_delete_owner on public.chat_message_attachments;
 create policy chat_attachments_metadata_delete_owner on public.chat_message_attachments
-for delete to authenticated using (
-  uploader_id=(select auth.uid())
-  or exists(select 1 from public.room_member_roles rr
-    where rr.room_id=chat_message_attachments.room_id and rr.user_id=(select auth.uid())
-      and rr.role in ('owner','moderator'))
-);
+for delete to authenticated using (uploader_id=(select auth.uid()));
 
 -- Private attachment bucket: objects are namespaced by room and uploader.
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
@@ -426,6 +421,22 @@ grant select on public.room_member_roles to authenticated;
 drop policy if exists room_member_roles_select_member on public.room_member_roles;
 create policy room_member_roles_select_member on public.room_member_roles
 for select to authenticated using (private.is_room_member(room_id));
+
+drop policy if exists chat_attachments_metadata_delete_moderator on public.chat_message_attachments;
+create policy chat_attachments_metadata_delete_moderator on public.chat_message_attachments
+for delete to authenticated using (
+  exists(select 1 from public.room_member_roles rr
+    where rr.room_id=chat_message_attachments.room_id and rr.user_id=(select auth.uid())
+      and rr.role in ('owner','moderator'))
+);
+drop policy if exists chat_attachments_delete_moderator on storage.objects;
+create policy chat_attachments_delete_moderator on storage.objects
+for delete to authenticated using (
+  bucket_id='chat-attachments'
+  and exists(select 1 from public.room_member_roles rr
+    where rr.room_id=(storage.foldername(name))[1]
+      and rr.user_id=(select auth.uid()) and rr.role in ('owner','moderator'))
+);
 
 insert into public.room_channels(room_id,name,slug,channel_type,position,created_by)
 select r.room_id,'general','general','text',0,r.created_by
