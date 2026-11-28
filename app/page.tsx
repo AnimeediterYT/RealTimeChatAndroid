@@ -47,6 +47,17 @@ export default function Page() {
   const [activeView, setActiveView] = useState<'servers' | 'chat' | 'inbox' | 'friends' | 'requests' | 'discover' | 'profile' | 'shop' | 'settings'>('servers'); const [roomMembers, setRoomMembers] = useState<RoomMember[]>([])
   const [channelsCollapsed, setChannelsCollapsed] = useState(false); const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false); const [messageSearchOpen, setMessageSearchOpen] = useState(false); const [messageSearch, setMessageSearch] = useState('')
   const [decoration, setDecoration] = useState('none'); const [shopCategory, setShopCategory] = useState('avatar-decorations'); const [shopSearch, setShopSearch] = useState(''); const [ownedCosmeticIds, setOwnedCosmeticIds] = useState<string[]>([]); const [equippedCosmetics, setEquippedCosmetics] = useState<Record<string, Record<string, string>>>({}); const [roomReactions, setRoomReactions] = useState<MessageReaction[]>([]); const [privateReactions, setPrivateReactions] = useState<MessageReaction[]>([]); const [emojiPicker, setEmojiPicker] = useState<'room' | 'private' | null>(null); const [reactionTarget, setReactionTarget] = useState<{ messageId: string; kind: 'room' | 'private' } | null>(null); const [deviceMode, setDeviceMode] = useState<'mobile' | 'tablet' | 'desktop'>('desktop')
+  const rememberRoom = useCallback((code: string) => {
+    let previous: string[] = []
+    try {
+      const parsed = JSON.parse(localStorage.getItem('bubble_saved_rooms') || '[]')
+      if (Array.isArray(parsed)) previous = parsed.filter((value): value is string => typeof value === 'string' && /^[A-Z0-9]{6}$/.test(value))
+    } catch {}
+    const next = [code, ...previous.filter((saved) => saved !== code)].slice(0, 8)
+    localStorage.setItem('bubble_saved_rooms', JSON.stringify(next))
+    setSavedRooms(next)
+  }, [])
+
   const roomChannel = useRef<RealtimeChannel | null>(null); const privateChannel = useRef<RealtimeChannel | null>(null)
 
   useEffect(() => {
@@ -123,7 +134,7 @@ export default function Page() {
     })
     const { data } = supabase.auth.onAuthStateChange((_event, session) => { setUser(session?.user || null); setAuthReady(true); if (session?.user) setDecoration(String(session.user.user_metadata?.profile_decoration || localStorage.getItem('bubble_profile_decoration') || 'none')); if (session?.user && !session.user.is_anonymous) loadSocial(session.user) })
     return () => data.subscription.unsubscribe()
-  }, [loadSocial])
+  }, [loadSocial, rememberRoom])
 
   useEffect(() => {
     if (!user || !supabase) { setOwnedCosmeticIds([]); setEquippedCosmetics({}); return }
@@ -286,16 +297,6 @@ export default function Page() {
     localStorage.setItem('bubble_guest_display_name', name)
     setUser(guest.data.user); setAuthReady(true)
     return true
-  }
-  const rememberRoom = (code: string) => {
-    let previous: string[] = []
-    try {
-      const parsed = JSON.parse(localStorage.getItem('bubble_saved_rooms') || '[]')
-      if (Array.isArray(parsed)) previous = parsed.filter((value): value is string => typeof value === 'string' && /^[A-Z0-9]{6}$/.test(value))
-    } catch {}
-    const next = [code, ...previous.filter((saved) => saved !== code)].slice(0, 8)
-    localStorage.setItem('bubble_saved_rooms', JSON.stringify(next))
-    setSavedRooms(next)
   }
   const openSavedRoom = async (code: string) => {
     if (!supabase || roomLoading) return
