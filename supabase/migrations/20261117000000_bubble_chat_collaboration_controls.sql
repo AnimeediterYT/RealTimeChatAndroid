@@ -244,13 +244,17 @@ declare v_actor_name text;
 begin
   select p.display_name into v_actor_name from public.profiles p where p.id=new.sender_id;
   if tg_op='INSERT' and new.status='pending' then
-    insert into public.notifications(user_id,actor_id,kind,title,body,href)
-    values(new.receiver_id,new.sender_id,'friend_request','New friend request',
-      coalesce(v_actor_name,'Someone') || ' sent you a friend request','/?view=requests');
+    if coalesce((select np.friend_requests from public.notification_preferences np where np.user_id=new.receiver_id),true) then
+      insert into public.notifications(user_id,actor_id,kind,title,body,href)
+      values(new.receiver_id,new.sender_id,'friend_request','New friend request',
+        coalesce(v_actor_name,'Someone') || ' sent you a friend request','/?view=requests');
+    end if;
   elsif tg_op='UPDATE' and old.status='pending' and new.status='accepted' then
-    insert into public.notifications(user_id,actor_id,kind,title,body,href)
-    values(new.sender_id,new.receiver_id,'friend_request','Friend request accepted',
-      'Your friend request was accepted','/?view=friends');
+    if coalesce((select np.friend_requests from public.notification_preferences np where np.user_id=new.sender_id),true) then
+      insert into public.notifications(user_id,actor_id,kind,title,body,href)
+      values(new.sender_id,new.receiver_id,'friend_request','Friend request accepted',
+        'Your friend request was accepted','/?view=friends');
+    end if;
   end if;
   return new;
 end;
