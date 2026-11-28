@@ -41,7 +41,7 @@ export default function Page() {
   const [authReady, setAuthReady] = useState(!supabase)
   const [authMode, setAuthMode] = useState<'sign-in' | 'sign-up'>('sign-up')
   const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [displayName, setDisplayName] = useState(''); const [username, setUsername] = useState(''); const [bio, setBio] = useState(''); const [avatarUrl, setAvatarUrl] = useState(''); const [guestName, setGuestName] = useState(''); const [guestMode, setGuestMode] = useState(false); const [authError, setAuthError] = useState(''); const [busy, setBusy] = useState('')
-  const [room, setRoom] = useState(''); const [roomInput, setRoomInput] = useState(''); const [roomOpen, setRoomOpen] = useState(false); const [savedRooms, setSavedRooms] = useState<string[]>([]); const [roomText, setRoomText] = useState(''); const [roomMessages, setRoomMessages] = useState<RoomMessage[]>([]); const [roomLoading, setRoomLoading] = useState(false); const [roomError, setRoomError] = useState(''); const [copied, setCopied] = useState(false)
+  const [room, setRoom] = useState(''); const [roomInput, setRoomInput] = useState(''); const [roomOpen, setRoomOpen] = useState(false); const [savedRooms, setSavedRooms] = useState<string[]>([]); const [roomUnreadCounts, setRoomUnreadCounts] = useState<Record<string, number>>({}); const [roomText, setRoomText] = useState(''); const [roomMessages, setRoomMessages] = useState<RoomMessage[]>([]); const [roomLoading, setRoomLoading] = useState(false); const [roomError, setRoomError] = useState(''); const [copied, setCopied] = useState(false)
   const [profiles, setProfiles] = useState<Profile[]>([]); const [requests, setRequests] = useState<FriendRequest[]>([]); const [friendships, setFriendships] = useState<Friendship[]>([]); const [search, setSearch] = useState(''); const [socialLoading, setSocialLoading] = useState(false); const [socialError, setSocialError] = useState('')
   const [conversation, setConversation] = useState<PrivateConversation | null>(null); const [conversations, setConversations] = useState<PrivateConversation[]>([]); const [privateMessages, setPrivateMessages] = useState<PrivateMessage[]>([]); const [privateText, setPrivateText] = useState('')
   const [activeView, setActiveView] = useState<'servers' | 'chat' | 'inbox' | 'friends' | 'requests' | 'discover' | 'profile' | 'shop' | 'settings'>('servers'); const [roomMembers, setRoomMembers] = useState<RoomMember[]>([])
@@ -92,6 +92,58 @@ export default function Page() {
       localStorage.removeItem('bubble_saved_rooms')
     }
   }, [])
+
+  useEffect(() => {
+    if (!supabase || !user || savedRooms.length === 0) { setRoomUnreadCounts({}); return }
+    let cancelled = false
+    const channels: RealtimeChannel[] = []
+    const storageKey = `bubble_room_reads:${user.id}`
+    let readMap: Record<string, string> = {}
+    try {
+      const parsed = JSON.parse(localStorage.getItem(storageKey) || '{}')
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) readMap = parsed as Record<string, string>
+    } catch {}
+    const activeCode = roomOpen && activeView === 'chat' ? room : ''
+    const now = new Date().toISOString()
+    for (const code of savedRooms) if (!readMap[code]) readMap[code] = now
+    if (activeCode) readMap[activeCode] = now
+    localStorage.setItem(storageKey, JSON.stringify(readMap))
+    if (activeCode) setRoomUnreadCounts((previous) => ({ ...previous, [activeCode]: 0 }))
+
+    const loadUnread = async () => {
+      await Promise.all(savedRooms.map(async (code) => {
+        if (code === activeCode) return
+        const { count, error } = await supabase.from('chat_messages').select('id', { count: 'exact', head: true }).eq('room_id', code).gt('created_at', readMap[code])
+        if (cancelled || error) return
+        setRoomUnreadCounts((previous) => ({ ...previous, [code]: count || 0 }))
+        const channel = supabase.channel(`room-unread:${user.id}:${code}`)
+          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages', filter: `room_id=eq.${code}` }, () => {
+            if (activeCode === code) return
+            setRoomUnreadCounts((previous) => ({ ...previous, [code]: (previous[code] || 0) + 1 }))
+          })
+          .subscribe()
+        channels.push(channel)
+      }))
+    }
+    void loadUnread()
+    return () => {
+      cancelled = true
+      channels.forEach((channel) => supabase.removeChannel(channel))
+    }
+  }, [user?.id, savedRooms, room, roomOpen, activeView])
+
+  useEffect(() => {
+    if (!user || !room || !roomOpen || activeView !== 'chat') return
+    const storageKey = `bubble_room_reads:${user.id}`
+    let readMap: Record<string, string> = {}
+    try {
+      const parsed = JSON.parse(localStorage.getItem(storageKey) || '{}')
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) readMap = parsed as Record<string, string>
+    } catch {}
+    readMap[room] = new Date().toISOString()
+    localStorage.setItem(storageKey, JSON.stringify(readMap))
+    setRoomUnreadCounts((previous) => ({ ...previous, [room]: 0 }))
+  }, [user?.id, room, roomOpen, activeView, roomMessages.length])
 
   const loadSocial = useCallback(async (current: User) => {
     if (!supabase) return
@@ -342,7 +394,7 @@ export default function Page() {
       <aside className="server-rail" aria-label="Server navigation">
         <button className={'rail-button rail-home '+(activeView==='servers'?'is-active':'')} title="Server home" onClick={() => setActiveView('servers')}><LayoutDashboard size={21}/></button>
         <span className="rail-separator" />
-        {savedRooms.map((savedRoom)=><button key={savedRoom} className={'rail-button server-rail-item '+(room===savedRoom&&activeView==='chat'?'is-active':'')} title={'Open room '+savedRoom} onClick={()=>openSavedRoom(savedRoom)}><span>{savedRoom.slice(0,2)}</span></button>)}
+        {savedRooms.map((savedRoom)=><button key={savedRoom} className={'rail-button server-rail-item '+(room===savedRoom&&activeView==='chat'?'is-active':'')} title={'Open room '+savedRoom} onClick={()=>openSavedRoom(savedRoom)}><span>{savedRoom.slice(0,2)}</span>{(roomUnreadCounts[savedRoom]||0)>0&&<small className="rail-unread-count">{roomUnreadCounts[savedRoom]>99?'99+':roomUnreadCounts[savedRoom]}</small>}</button>)}
         <button className="rail-button rail-add" title="Create a server" onClick={createRoom}><Plus size={23}/></button>
         <span className="rail-separator" />
         <button className={'rail-button '+(activeView==='friends'?'is-active':'')} title="Friends" onClick={() => setActiveView('friends')}><Users size={21}/></button>
@@ -365,7 +417,7 @@ export default function Page() {
         </div>
         <div className="sidebar-section room-section">
           <div className="sidebar-heading-row"><p className="sidebar-heading">Server channels</p><button aria-label="Create a server" onClick={createRoom}><Plus size={16}/></button></div>
-          {savedRooms.length>0&&<div className="saved-room-list" aria-label="Your recent rooms">{savedRooms.map((savedRoom)=><button key={savedRoom} className={'sidebar-link '+(room===savedRoom&&activeView==='chat'?'selected':'')} onClick={()=>openSavedRoom(savedRoom)}><Hash size={16}/> {savedRoom} <span className="channel-topic-hint">{room===savedRoom?'Current':'Open'}</span></button>)}</div>}
+          {savedRooms.length>0&&<div className="saved-room-list" aria-label="Your recent rooms">{savedRooms.map((savedRoom)=><button key={savedRoom} className={'sidebar-link '+(room===savedRoom&&activeView==='chat'?'selected':'')} onClick={()=>openSavedRoom(savedRoom)}><Hash size={16}/> {savedRoom} {(roomUnreadCounts[savedRoom]||0)>0&&<span className="room-unread-badge">{roomUnreadCounts[savedRoom]>99?'99+':roomUnreadCounts[savedRoom]}</span>}<span className="channel-topic-hint">{room===savedRoom?'Current':'Open'}</span></button>)}</div>}
           {roomOpen&&room?<><button className={'sidebar-link '+(activeView==='servers'?'selected':'')} onClick={()=>{setActiveView('servers');setMobileSidebarOpen(false)}}><Server size={17}/> {room}</button><button className="channel-category-toggle" aria-expanded={!channelsCollapsed} onClick={()=>setChannelsCollapsed((collapsed)=>!collapsed)}><ChevronDown className={channelsCollapsed?'is-collapsed':''} size={14}/> TEXT CHANNELS</button>{!channelsCollapsed&&<><button className={'sidebar-link '+(activeView==='chat'?'selected':'')} onClick={()=>{setConversation(null);setActiveView('chat');setMobileSidebarOpen(false)}}><Hash size={17}/> general <span className="channel-topic-hint">Chat</span></button><p className="channel-topic">A shared conversation for everyone in this room.</p><button className="sidebar-link disabled-channel" disabled title="Voice channels require live media infrastructure"><span className="voice-channel-mark">◖</span> Voice <span className="coming-soon-label">Soon</span></button></>}</>:<p className="sidebar-empty">Create or join a server to see its channels.</p>}
           <button className="sidebar-create" onClick={createRoom}><Plus size={16}/> Create a room</button>
           <div className="sidebar-join"><input value={roomInput} onChange={(e)=>setRoomInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6))} maxLength={6} placeholder="Room code" aria-label="Room code"/><button onClick={joinRoom}>Join</button></div>
