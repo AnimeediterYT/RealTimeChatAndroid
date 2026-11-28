@@ -98,6 +98,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Upgrade Next.js security patch
         run: pnpm add next@16.4.6 --save-exact
+      - name: Remove unused shadcn CLI dependency
+        run: pnpm remove shadcn
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm build
