@@ -54,9 +54,23 @@ export default function Page() {
       const width = window.innerWidth
       setDeviceMode(width <= 700 ? 'mobile' : width <= 1120 ? 'tablet' : 'desktop')
     }
+    const updateViewportHeight = () => {
+      const height = window.visualViewport?.height ?? window.innerHeight
+      document.documentElement.style.setProperty('--bubble-viewport-height', `${Math.round(height)}px`)
+    }
     updateDeviceMode()
+    updateViewportHeight()
     window.addEventListener('resize', updateDeviceMode, { passive: true })
-    return () => window.removeEventListener('resize', updateDeviceMode)
+    window.addEventListener('resize', updateViewportHeight, { passive: true })
+    window.visualViewport?.addEventListener('resize', updateViewportHeight, { passive: true })
+    window.visualViewport?.addEventListener('scroll', updateViewportHeight, { passive: true })
+    return () => {
+      window.removeEventListener('resize', updateDeviceMode)
+      window.removeEventListener('resize', updateViewportHeight)
+      window.visualViewport?.removeEventListener('resize', updateViewportHeight)
+      window.visualViewport?.removeEventListener('scroll', updateViewportHeight)
+      document.documentElement.style.removeProperty('--bubble-viewport-height')
+    }
   }, [])
 
   const loadSocial = useCallback(async (current: User) => {
