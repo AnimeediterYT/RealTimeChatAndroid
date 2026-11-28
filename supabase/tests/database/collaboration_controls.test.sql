@@ -1,7 +1,7 @@
 create extension if not exists pgtap with schema extensions;
 
 begin;
-select plan(29);
+select plan(36);
 
 select has_table('public','user_blocks','block list table exists');
 select has_table('public','notifications','in-app notifications table exists');
@@ -66,6 +66,45 @@ select throws_ok(
   $insert into public.chat_messages(room_id,sender_name,body,parent_message_id)
     select 'TST002','Forged','cross-room reply',id from public.chat_messages where room_id='TST001' limit 1$,
   'P0001',null,'cross-room thread replies are rejected'
+);
+
+
+-- Registered identities exercise blocking against an existing friendship and DM.
+insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,
+  raw_app_meta_data,raw_user_meta_data,created_at,updated_at,is_anonymous)
+values
+ ('10000000-0000-4000-8000-000000000004','authenticated','authenticated','block-a@example.test','test',now(),
+  '{"provider":"email","providers":["email"]}','{"username":"block_a","display_name":"Block A"}',now(),now(),false),
+ ('10000000-0000-4000-8000-000000000005','authenticated','authenticated','block-b@example.test','test',now(),
+  '{"provider":"email","providers":["email"]}','{"username":"block_b","display_name":"Block B"}',now(),now(),false);
+insert into public.friendships(user_a,user_b)
+values('10000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000005');
+insert into public.private_conversations(id,user_a,user_b)
+values('10000000-0000-4000-8000-000000000006','10000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000005');
+insert into public.private_conversation_members(conversation_id,user_id)
+values
+ ('10000000-0000-4000-8000-000000000006','10000000-0000-4000-8000-000000000004'),
+ ('10000000-0000-4000-8000-000000000006','10000000-0000-4000-8000-000000000005');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000004","role":"authenticated","is_anonymous":false}',true);
+select lives_ok($select public.block_user('10000000-0000-4000-8000-000000000005')$,'registered user can block another account');
+select ok(not private.can_interact_with('10000000-0000-4000-8000-000000000005'),'block prevents new social interactions');
+select ok(not private.is_conversation_member('10000000-0000-4000-8000-000000000006'),'block revokes access to an existing private conversation');
+select ok(not exists(select 1 from public.friendships where user_a='10000000-0000-4000-8000-000000000004' and user_b='10000000-0000-4000-8000-000000000005'),'blocking removes the friendship');
+select lives_ok($select public.unblock_user('10000000-0000-4000-8000-000000000005')$,'user can unblock an account');
+select ok(private.can_interact_with('10000000-0000-4000-8000-000000000005'),'unblocking restores eligibility for future interaction');
+select ok(private.is_conversation_member('10000000-0000-4000-8000-000000000006'),'unblocking restores the original DM membership');
+
+-- Verify the per-user message burst guard using the first room member.
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated","is_anonymous":true}',true);
+insert into public.chat_messages(room_id,sender_name,body)
+select 'TST001','Forged', 'burst ' || n from generate_series(1,7) n;
+select throws_ok(
+  $insert into public.chat_messages(room_id,sender_name,body) values('TST001','Forged','too many')$,
+  'P0001',null,'room message burst limit rejects the ninth message in ten seconds'
 );
 
 select * from finish();
