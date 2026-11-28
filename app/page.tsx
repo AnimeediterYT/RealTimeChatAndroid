@@ -356,7 +356,7 @@ export default function Page() {
   }, [user, loadSocial])
 
   useEffect(() => {
-    if (!room || !supabase) return
+    if (!room || !user || !supabase) return
     let active = true
     setRoomLoading(true); setRoomError(''); setRoomMessages([]); setRoomReactions([])
     setRoomAttachments({})
