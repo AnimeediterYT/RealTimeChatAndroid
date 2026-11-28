@@ -247,6 +247,17 @@ export default function Page() {
     else {const payload:Record<string,string>={message_id:messageId,user_id:user.id,emoji};if(kind==='private'&&conversation)payload.conversation_id=conversation.id;const {error}=await supabase.from(table).insert(payload);if(error)setAuthError('Could not add reaction. Please retry.')}
   }
   const appendEmoji = (kind:'room'|'private',emoji:string) => {if(kind==='room')setRoomText((v)=>v+emoji);else setPrivateText((v)=>v+emoji);setEmojiPicker(null)}
+  const renderRoomBody = (body: string) => {
+    const names = roomMembers.map((member) => member.display_name).filter(Boolean).sort((a, b) => b.length - a.length)
+    if (!names.length) return body
+    const escaped = names.map((name) => name.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\  const renderReactions = (messageId:string,kind:'room'|'private') => {'))
+    const matcher = new RegExp(`(@(?:${escaped.join('|')}))(?=$|\\s|[.,!?])`, 'gi')
+    return body.split(matcher).map((part, index) =>
+      part.startsWith('@') && names.some((name) => ('@' + name).toLowerCase() === part.toLowerCase())
+        ? <span className="message-mention" key={index}>{part}</span>
+        : part
+    )
+  }
   const renderReactions = (messageId:string,kind:'room'|'private') => {
     const source=kind==='room'?roomReactions:privateReactions
     const grouped=Array.from(new Set(source.filter((r)=>r.message_id===messageId).map((r)=>r.emoji)))
@@ -498,7 +509,7 @@ export default function Page() {
                   {roomLoading&&<p className="feed-empty">Loading messages…</p>}
                   {!roomLoading&&roomMessages.length===0&&<div className="feed-empty"><span className="empty-icon"><Hash size={28}/></span><h2>This is the beginning of the room.</h2><p>Send the first message to get the conversation started.</p></div>}
                   {!roomLoading&&roomMessages.length>0&&roomMessages.filter((message)=>!messageSearch.trim()||message.body.toLowerCase().includes(messageSearch.trim().toLowerCase())).length===0&&<p className="feed-empty">No messages match this search.</p>}
-                  {roomMessages.filter((message)=>!messageSearch.trim()||message.body.toLowerCase().includes(messageSearch.trim().toLowerCase())).map((m,index,array)=>{const previous=array[index-1];const grouped=previous&&previous.sender_name===m.sender_name&&new Date(m.created_at).getTime()-new Date(previous.created_at).getTime()<300000;return <article key={m.id} className={'message-row '+(grouped?'message-row-grouped':'')}><div className="message-avatar">{grouped?'':m.sender_name.slice(0,1).toUpperCase()}</div><div className="message-body">{!grouped&&<div className="message-meta"><strong>{m.sender_name}</strong><time>{new Date(m.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</time></div>}<p>{m.body}</p>{renderReactions(m.id,'room')}</div></article>})}
+                  {roomMessages.filter((message)=>!messageSearch.trim()||message.body.toLowerCase().includes(messageSearch.trim().toLowerCase())).map((m,index,array)=>{const previous=array[index-1];const grouped=previous&&previous.sender_name===m.sender_name&&new Date(m.created_at).getTime()-new Date(previous.created_at).getTime()<300000;return <article key={m.id} className={'message-row '+(grouped?'message-row-grouped':'')}><div className="message-avatar">{grouped?'':m.sender_name.slice(0,1).toUpperCase()}</div><div className="message-body">{!grouped&&<div className="message-meta"><strong>{m.sender_name}</strong><time>{new Date(m.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</time></div>}<p>{renderRoomBody(m.body)}</p>{renderReactions(m.id,'room')}</div></article>})}
                 </div>
 
                 <form className="message-composer" onSubmit={async(e)=>{e.preventDefault();const body=roomText.trim();if(supabase&&user&&body&&room){setRoomText('');setMentionQuery(null);const {error}=await supabase.from('chat_messages').insert({room_id:room,body});if(error){setRoomText(body);setRoomError('Message was not sent. Check room membership and try again.')}}}}><button type="button" className="composer-emoji" aria-label="Insert emoji" onClick={()=>{setReactionTarget(null);setEmojiPicker(emojiPicker==='room'?null:'room')}}>😊</button><input value={roomText} onChange={(e)=>{const value=e.target.value;setRoomText(value);const match=value.match(/(?:^|\s)@([^@]*)$/);setMentionQuery(match?match[1]:null)}} placeholder={'Message #'+room} aria-label="Room message"/>{mentionQuery!==null&&roomMembers.filter((member)=>member.user_id!==user?.id&&member.display_name.toLowerCase().includes(mentionQuery.trim().toLowerCase())).length>0&&<div className="mention-suggestions" role="listbox" aria-label="Mention a room member">{roomMembers.filter((member)=>member.user_id!==user?.id&&member.display_name.toLowerCase().includes(mentionQuery.trim().toLowerCase())).slice(0,5).map((member)=><button type="button" key={member.user_id} role="option" onClick={()=>{const prefix=roomText.replace(/(^|\s)@[^@]*$/,'$1');setRoomText(prefix+'@'+member.display_name+' ');setMentionQuery(null)}}><span className="avatar-small">{member.display_name.slice(0,1).toUpperCase()}</span>{member.display_name}</button>)}</div>}<button disabled={!roomText.trim()} aria-label="Send room message"><Send size={18}/></button>{renderEmojiPicker('room')}</form>
