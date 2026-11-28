@@ -59,7 +59,7 @@ public class OverlayService extends Service {
       ? new Notification.Builder(this, CHANNEL_ID)
       : new Notification.Builder(this);
     builder.setContentTitle("Bubble Chat is active")
-      .setContentText("Tap the floating bubble to open chat")
+      .setContentText("Tap the floating bubble for quick chat actions")
       .setSmallIcon(android.R.drawable.ic_dialog_info)
       .setOngoing(true);
     startForeground(NOTIFICATION_ID, builder.build());
