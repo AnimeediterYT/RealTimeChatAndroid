@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { createClient, type RealtimeChannel, type User } from '@supabase/supabase-js'
 import { Bell, Check, CircleUserRound, ChevronDown, ChevronRight, Compass, Copy, Crown, Hash, Home, ImagePlus, LayoutDashboard, Menu, MessageCircle, Palette, Plus, Search, Send, Server, Settings, ShieldCheck, ShoppingBag, Sparkles, Store, UserPlus, Users, X } from 'lucide-react'
 
-type RoomMessage = { id: string; room_id: string; sender_name: string; body: string; parent_message_id?: string | null; reaction?: string | null; created_at: string }
+type RoomMessage = { id: string; room_id: string; sender_name: string; body: string; channel_id?: string | null; parent_message_id?: string | null; reaction?: string | null; created_at: string }
 type NotificationItem = { id: string; actor_id: string | null; kind: string; title: string; body: string; href: string | null; created_at: string; read_at: string | null }
 type RoomAttachment = { id: string; message_id: string; room_id: string; storage_path: string; file_name: string; mime_type: string; size_bytes: number }
 type Profile = { id: string; username: string; display_name: string; bio: string; avatar_url?: string | null }
@@ -301,7 +301,7 @@ export default function Page() {
     if (!room || !supabase) return
     let active = true
     setRoomLoading(true); setRoomError(''); setRoomMessages([]); setRoomReactions([])
-    setRoomAttachments({}); setActiveChannelId('')
+    setRoomAttachments({})
     const messagesQuery = supabase.from('chat_messages').select('id,room_id,sender_name,body,parent_message_id,reaction,created_at').eq('room_id',room).order('created_at')
     if (activeChannelId) messagesQuery.eq('channel_id',activeChannelId)
     Promise.all([
@@ -338,7 +338,7 @@ export default function Page() {
       setRoomMemberRoles(roleMap)
       setRoomLoading(false)
     })
-    const channel = supabase.channel(`room:${room}`).on('postgres_changes', { event: '*', schema: 'public', table: 'chat_messages', filter: `room_id=eq.${room}` }, (payload) => setRoomMessages((prev) => payload.eventType === 'DELETE' ? prev.filter((m) => m.id !== (payload.old as RoomMessage).id) : mergeById(prev, [payload.new as RoomMessage]))).on('postgres_changes',{event:'*',schema:'public',table:'chat_message_reactions'},(payload)=>setRoomReactions((prev)=>payload.eventType==='DELETE'?prev.filter((r)=>r.id!==(payload.old as MessageReaction).id):mergeById(prev,[payload.new as MessageReaction]))).on('postgres_changes',{event:'*',schema:'public',table:'room_memberships',filter:`room_id=eq.${room}`},()=>{supabase.from('room_memberships').select('user_id,display_name').eq('room_id',room).then(({data})=>setRoomMembers((data||[]) as RoomMember[]))}).on('postgres_changes',{event:'INSERT',schema:'public',table:'chat_message_attachments',filter:`room_id=eq.${room}`},(payload)=>{const item=payload.new as RoomAttachment;setRoomAttachments((prev)=>({...prev,[item.message_id]:[...(prev[item.message_id]||[]),item]}))}).subscribe()
+    const channel = supabase.channel(`room:${room}`).on('postgres_changes', { event: '*', schema: 'public', table: 'chat_messages', filter: `room_id=eq.${room}` }, (payload) => { const nextMessage=payload.new as RoomMessage; if(payload.eventType==='INSERT'&&activeChannelId&&nextMessage.channel_id!==activeChannelId)return; setRoomMessages((prev) => payload.eventType === 'DELETE' ? prev.filter((m) => m.id !== (payload.old as RoomMessage).id) : mergeById(prev, [nextMessage])) }).on('postgres_changes',{event:'*',schema:'public',table:'chat_message_reactions'},(payload)=>setRoomReactions((prev)=>payload.eventType==='DELETE'?prev.filter((r)=>r.id!==(payload.old as MessageReaction).id):mergeById(prev,[payload.new as MessageReaction]))).on('postgres_changes',{event:'*',schema:'public',table:'room_memberships',filter:`room_id=eq.${room}`},()=>{supabase.from('room_memberships').select('user_id,display_name').eq('room_id',room).then(({data})=>setRoomMembers((data||[]) as RoomMember[]))}).on('postgres_changes',{event:'INSERT',schema:'public',table:'chat_message_attachments',filter:`room_id=eq.${room}`},(payload)=>{const item=payload.new as RoomAttachment;setRoomAttachments((prev)=>({...prev,[item.message_id]:[...(prev[item.message_id]||[]),item]}))}).subscribe()
     roomChannel.current = channel
     return () => { active = false; supabase.removeChannel(channel); roomChannel.current = null }
   }, [room, activeChannelId])
