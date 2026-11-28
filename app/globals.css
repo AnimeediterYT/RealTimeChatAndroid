@@ -638,3 +638,37 @@ html,body{background:#0d1020;color:#e8eaf4}
   font-weight:800;
   text-align:center;
 }
+
+.mention-suggestions{
+  position:absolute;
+  z-index:35;
+  right:0;
+  bottom:calc(100% + 8px);
+  left:0;
+  display:flex;
+  max-height:220px;
+  flex-direction:column;
+  gap:3px;
+  overflow-y:auto;
+  padding:6px;
+  border:1px solid #394467;
+  border-radius:11px;
+  background:#11182b;
+  box-shadow:0 12px 32px #03071399;
+}
+.message-composer .mention-suggestions button{
+  display:flex;
+  width:100%;
+  min-height:40px;
+  height:auto;
+  align-items:center;
+  justify-content:flex-start;
+  gap:9px;
+  padding:6px 9px;
+  border-radius:7px;
+  background:transparent;
+  color:#e8eaf4;
+  text-align:left;
+}
+.message-composer .mention-suggestions button:hover,
+.message-composer .mention-suggestions button:focus-visible{background:#252e4b}
