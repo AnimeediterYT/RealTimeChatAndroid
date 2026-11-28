@@ -433,12 +433,12 @@ export default function Page() {
       </aside>
 
       <nav className="mobile-nav" aria-label="Main navigation">
-        <button className={activeView==='servers'?'active':''} onClick={()=>setActiveView('servers')}><Server size={20}/><span>Servers</span></button>
-        <button className={activeView==='chat'?'active':''} onClick={()=>setActiveView('chat')}><MessageCircle size={20}/><span>Messages</span></button>
-        <button className={activeView==='inbox'||activeView==='requests'?'active':''} onClick={()=>setActiveView('inbox')}><Bell size={20}/><span>Inbox</span></button>
-        <button className={activeView==='friends'?'active':''} onClick={()=>setActiveView('friends')}><Users size={20}/><span>Friends</span></button>
-        <button className={activeView==='shop'?'active':''} onClick={()=>setActiveView('shop')}><Store size={20}/><span>Shop</span></button>
-        <button className={activeView==='settings'||activeView==='profile'?'active':''} onClick={()=>setActiveView('settings')}><Settings size={20}/><span>Settings</span></button>
+        <button className={activeView==='servers'?'active':''} onClick={()=>{setActiveView('servers');setMobileSidebarOpen(false)}}><Server size={20}/><span>Servers</span></button>
+        <button className={activeView==='chat'?'active':''} onClick={()=>{setActiveView('chat');setMobileSidebarOpen(false)}}><MessageCircle size={20}/><span>Messages</span></button>
+        <button className={activeView==='inbox'||activeView==='requests'?'active':''} onClick={()=>{setActiveView('inbox');setMobileSidebarOpen(false)}}><Bell size={20}/><span>Inbox</span></button>
+        <button className={activeView==='friends'?'active':''} onClick={()=>{setActiveView('friends');setMobileSidebarOpen(false)}}><Users size={20}/><span>Friends</span></button>
+        <button className={activeView==='shop'?'active':''} onClick={()=>{setActiveView('shop');setMobileSidebarOpen(false)}}><Store size={20}/><span>Shop</span></button>
+        <button className={activeView==='settings'||activeView==='profile'?'active':''} onClick={()=>{setActiveView('settings');setMobileSidebarOpen(false)}}><Settings size={20}/><span>Settings</span></button>
       </nav>
 
       {authReady&&!user&&supabase&&<div className="auth-overlay"><form onSubmit={(e)=>{e.preventDefault();authenticate()}} className="auth-card">
