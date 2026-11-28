@@ -100,6 +100,8 @@ jobs:
         run: pnpm add next@16.4.6 --save-exact
       - name: Remove unused shadcn CLI dependency
         run: pnpm remove shadcn
+      - name: Regenerate lockfile with patched transitive overrides
+        run: pnpm install --no-frozen-lockfile
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm build
