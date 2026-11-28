@@ -268,6 +268,44 @@ drop trigger if exists chat_messages_validate_reply on public.chat_messages;
 create trigger chat_messages_validate_reply before insert or update of parent_message_id, room_id
 on public.chat_messages for each row execute function private.validate_room_reply();
 
+-- Message attachment metadata keeps storage objects private and tied to a room message.
+create table if not exists public.chat_message_attachments (
+  id uuid primary key default gen_random_uuid(),
+  message_id uuid not null references public.chat_messages(id) on delete cascade,
+  room_id text not null references public.chat_rooms(room_id) on delete cascade,
+  uploader_id uuid not null references auth.users(id) on delete cascade,
+  storage_path text not null unique,
+  file_name text not null,
+  mime_type text not null,
+  size_bytes bigint not null check (size_bytes between 1 and 10485760),
+  created_at timestamptz not null default now(),
+  constraint chat_attachment_filename_length check (char_length(file_name) between 1 and 180)
+);
+create index if not exists chat_message_attachments_message_idx
+  on public.chat_message_attachments(message_id);
+alter table public.chat_message_attachments enable row level security;
+revoke all on public.chat_message_attachments from anon, authenticated;
+grant select, insert, delete on public.chat_message_attachments to authenticated;
+drop policy if exists chat_attachments_metadata_select_member on public.chat_message_attachments;
+create policy chat_attachments_metadata_select_member on public.chat_message_attachments
+for select to authenticated using (private.is_room_member(room_id));
+drop policy if exists chat_attachments_metadata_insert_sender on public.chat_message_attachments;
+create policy chat_attachments_metadata_insert_sender on public.chat_message_attachments
+for insert to authenticated with check (
+  uploader_id=(select auth.uid())
+  and exists(select 1 from public.room_memberships rm where rm.room_id=chat_message_attachments.room_id and rm.user_id=(select auth.uid()))
+  and exists(select 1 from public.chat_messages m where m.id=chat_message_attachments.message_id
+    and m.room_id=chat_message_attachments.room_id and m.sender_id=(select auth.uid()))
+);
+drop policy if exists chat_attachments_metadata_delete_owner on public.chat_message_attachments;
+create policy chat_attachments_metadata_delete_owner on public.chat_message_attachments
+for delete to authenticated using (
+  uploader_id=(select auth.uid())
+  or exists(select 1 from public.room_member_roles rr
+    where rr.room_id=chat_message_attachments.room_id and rr.user_id=(select auth.uid())
+      and rr.role in ('owner','moderator'))
+);
+
 -- Private attachment bucket: objects are namespaced by room and uploader.
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values ('chat-attachments','chat-attachments',false,10485760,
@@ -523,5 +561,8 @@ begin
   end if;
   if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='room_channels') then
     alter publication supabase_realtime add table public.room_channels;
+  end if;
+  if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='chat_message_attachments') then
+    alter publication supabase_realtime add table public.chat_message_attachments;
   end if;
 end $$;
