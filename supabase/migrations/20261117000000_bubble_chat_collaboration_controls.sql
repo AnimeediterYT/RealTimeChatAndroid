@@ -2,6 +2,11 @@
 -- Existing room/message/conversation rows are preserved. Direct writes remain
 -- subject to RLS; privileged operations are narrow RPCs with explicit checks.
 
+drop policy if exists chat_rooms_select_public on public.chat_rooms;
+drop policy if exists chat_rooms_select_member on public.chat_rooms;
+create policy chat_rooms_select_member on public.chat_rooms
+for select to authenticated using (private.is_room_member(room_id));
+
 create table if not exists public.user_blocks (
   blocker_id uuid not null references auth.users(id) on delete cascade,
   blocked_id uuid not null references auth.users(id) on delete cascade,
@@ -39,7 +44,25 @@ as $
     and not private.users_blocked((select auth.uid()), p_other_user_id);
 $;
 revoke all on function private.can_interact_with(uuid) from public, anon;
+
 grant execute on function private.can_interact_with(uuid) to authenticated;
+
+create or replace function private.reject_blocked_conversation()
+returns trigger language plpgsql security definer set search_path = ''
+as $
+begin
+  if private.users_blocked(new.user_a,new.user_b) then
+    raise exception 'This conversation is unavailable';
+  end if;
+  return new;
+end;
+$;
+revoke all on function private.reject_blocked_conversation() from public, anon, authenticated;
+drop trigger if exists private_conversations_reject_blocked on public.private_conversations;
+create trigger private_conversations_reject_blocked
+before insert on public.private_conversations
+for each row execute function private.reject_blocked_conversation();
+
 
 create or replace function private.is_conversation_member(p_conversation_id uuid)
 returns boolean
