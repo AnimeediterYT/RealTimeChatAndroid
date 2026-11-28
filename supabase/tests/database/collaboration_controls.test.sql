@@ -1,11 +1,13 @@
 create extension if not exists pgtap with schema extensions;
 
 begin;
-select plan(42);
+select plan(44);
 
 select has_table('public','user_blocks','block list table exists');
 select has_table('public','notifications','in-app notifications table exists');
 select has_table('public','notification_preferences','per-account notification preferences table exists');
+select has_table('public','room_presence','room presence heartbeat table exists');
+select has_function('public','prune_room_presence','text','room presence cleanup RPC exists');
 select has_table('public','room_channels','channel table exists');
 select has_table('public','room_member_roles','room roles table exists');
 select has_table('public','chat_message_attachments','room attachment metadata table exists');
