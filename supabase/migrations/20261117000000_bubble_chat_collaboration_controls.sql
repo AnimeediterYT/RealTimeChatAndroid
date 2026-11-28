@@ -395,6 +395,35 @@ for delete to authenticated using (
 
 -- Room presence uses authenticated, room-scoped rows with short-lived heartbeats.
 -- This avoids granting clients access to the Realtime system schema.
+create table if not exists public.room_read_states (
+  room_id text not null references public.chat_rooms(room_id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  last_read_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  primary key(room_id,user_id)
+);
+alter table public.room_read_states enable row level security;
+revoke all on public.room_read_states from anon, authenticated;
+grant select,insert,update on public.room_read_states to authenticated;
+drop policy if exists room_read_states_select_self on public.room_read_states;
+create policy room_read_states_select_self on public.room_read_states
+for select to authenticated using (user_id=(select auth.uid()));
+drop policy if exists room_read_states_insert_self on public.room_read_states;
+create policy room_read_states_insert_self on public.room_read_states
+for insert to authenticated with check (
+  user_id=(select auth.uid())
+  and exists(select 1 from public.room_memberships rm where rm.room_id=room_read_states.room_id and rm.user_id=(select auth.uid()))
+);
+drop policy if exists room_read_states_update_self on public.room_read_states;
+create policy room_read_states_update_self on public.room_read_states
+for update to authenticated using (
+  user_id=(select auth.uid())
+  and exists(select 1 from public.room_memberships rm where rm.room_id=room_read_states.room_id and rm.user_id=(select auth.uid()))
+) with check (
+  user_id=(select auth.uid())
+  and exists(select 1 from public.room_memberships rm where rm.room_id=room_read_states.room_id and rm.user_id=(select auth.uid()))
+);
+
 create table if not exists public.room_presence (
   room_id text not null references public.chat_rooms(room_id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -667,5 +696,8 @@ begin
   end if;
   if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='room_presence') then
     alter publication supabase_realtime add table public.room_presence;
+  end if;
+  if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='room_read_states') then
+    alter publication supabase_realtime add table public.room_read_states;
   end if;
 end $$;
