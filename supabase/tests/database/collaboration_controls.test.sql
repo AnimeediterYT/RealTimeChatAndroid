@@ -1,7 +1,7 @@
 create extension if not exists pgtap with schema extensions;
 
 begin;
-select plan(37);
+select plan(41);
 
 select has_table('public','user_blocks','block list table exists');
 select has_table('public','notifications','in-app notifications table exists');
@@ -45,10 +45,18 @@ select ok((select sender_id='10000000-0000-4000-8000-000000000001'
   and sender_name='Guest A' and channel_id is not null
   from public.chat_messages where room_id='TST001' limit 1),
   'message sender and default channel are assigned by database trigger');
+select lives_ok($select public.set_room_member_role('TST001','10000000-0000-4000-8000-000000000002','moderator')$,
+  'room owner can promote a member to moderator');
+select is((select role from public.room_member_roles where room_id='TST001' and user_id='10000000-0000-4000-8000-000000000002'),
+  'moderator','moderator assignment is persisted');
+select throws_ok($select public.set_room_member_role('TST001','10000000-0000-4000-8000-000000000001','member')$,
+  'P0001',null,'room owner cannot demote their own owner role');
 
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated","is_anonymous":true}',true);
 select is(public.join_chat_room('TST001','Guest B'),'TST001','second guest joins room');
+select is((public.create_room_channel('TST001','moderated-chat','text')).slug,'moderated-chat',
+  'moderator can create a text channel');
 select is((select count(*)::int from public.chat_messages where room_id='TST001'),1,
   'room member can read room history');
 select is((select count(*)::int from public.notifications where user_id='10000000-0000-4000-8000-000000000002'),1,
