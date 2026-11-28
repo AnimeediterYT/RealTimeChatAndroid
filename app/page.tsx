@@ -301,7 +301,7 @@ export default function Page() {
         <button className={'rail-button '+(activeView==='settings'?'is-active':'')} title="Settings" onClick={() => setActiveView('settings')}><Settings size={20}/></button>
       </aside>
 
-      <aside className={'workspace-sidebar '+(mobileSidebarOpen?'mobile-sidebar-open':'')}>
+      <aside id="mobile-community-sidebar" aria-label="Community navigation" className={'workspace-sidebar '+(mobileSidebarOpen?'mobile-sidebar-open':'')}>
         <button className="workspace-switcher" onClick={() => {setActiveView('servers');setMobileSidebarOpen(false)}}><span className="workspace-glyph"><Server size={20}/></span><span><strong>Servers</strong><small>Your communities</small></span><ChevronDown size={16}/></button><button className="drawer-close" aria-label="Close navigation" onClick={()=>setMobileSidebarOpen(false)}><X size={17}/> Close menu</button>
         <div className="sidebar-search"><Search size={15}/><input aria-label="Search people" placeholder="Search people" value={search} onChange={(e) => {setSearch(e.target.value);setActiveView('discover')}}/></div>
         <div className="sidebar-section">
@@ -337,7 +337,7 @@ export default function Page() {
       <section className="workspace-main">
         <header className="workspace-header">
           <div className="header-title">
-            <button className="header-icon mobile-menu-toggle" aria-label={mobileSidebarOpen?'Close navigation':'Open navigation'} onClick={()=>setMobileSidebarOpen((open)=>!open)}><Menu size={19}/></button>
+            <button className="header-icon mobile-menu-toggle" aria-label={mobileSidebarOpen?'Close navigation':'Open navigation'} aria-controls="mobile-community-sidebar" aria-expanded={mobileSidebarOpen} onClick={()=>setMobileSidebarOpen((open)=>!open)}><Menu size={19}/></button>
             {activeView==='servers'&&<><Server size={20}/><strong>Servers</strong></>}
             {activeView==='chat'&&<><Hash size={20}/><strong>{roomOpen&&room?'# general':other?.display_name||'Messages'}</strong></>}
             {activeView==='inbox'&&<><Bell size={20}/><strong>Inbox</strong></>}
