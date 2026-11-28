@@ -589,3 +589,18 @@ html,body{background:#0d1020;color:#e8eaf4}
   .mobile-nav button{min-height:42px;gap:2px}
   .workspace-content{padding-bottom:calc(62px + env(safe-area-inset-bottom,0px))}
 }
+
+.mobile-drawer-backdrop{display:none}
+@media(max-width:700px){
+  .mobile-drawer-backdrop{
+    position:fixed;
+    z-index:39;
+    inset:56px 0 calc(64px + env(safe-area-inset-bottom,0px)) 58px;
+    display:block;
+    border:0;
+    border-radius:0;
+    background:rgba(3,7,18,.58);
+    backdrop-filter:blur(2px);
+    -webkit-tap-highlight-color:transparent;
+  }
+}
