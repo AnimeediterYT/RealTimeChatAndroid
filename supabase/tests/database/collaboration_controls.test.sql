@@ -43,11 +43,6 @@ select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001'
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated","is_anonymous":true}',true);
 select is(public.create_chat_room('TST001','Guest A'),'TST001','authenticated guest creates a room');
 select is((public.create_room_channel('TST001','announcements','text')).slug,'announcements','room owner can create a text channel');
-insert into public.chat_messages(room_id,sender_name,body) values('TST001','Forged name','hello from A');
-select ok((select sender_id='10000000-0000-4000-8000-000000000001'
-  and sender_name='Guest A' and channel_id is not null
-  from public.chat_messages where room_id='TST001' limit 1),
-  'message sender and default channel are assigned by database trigger');
 select throws_ok('select public.set_room_member_role(''TST001'',''10000000-0000-4000-8000-000000000001'',''member'')',
   'P0001',null,'room owner cannot demote their own owner role');
 
@@ -62,6 +57,15 @@ select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002'
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated","is_anonymous":true}',true);
 select is((public.create_room_channel('TST001','moderated-chat','text')).slug,'moderated-chat',
   'moderator can create a text channel');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated","is_anonymous":true}',true);
+insert into public.chat_messages(room_id,sender_name,body) values('TST001','Forged name','hello from A');
+select ok((select sender_id='10000000-0000-4000-8000-000000000001'
+  and sender_name='Guest A' and channel_id is not null
+  from public.chat_messages where room_id='TST001' limit 1),
+  'message sender and default channel are assigned by database trigger');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated","is_anonymous":true}',true);
 select is((select count(*)::int from public.chat_messages where room_id='TST001'),1,
   'room member can read room history');
 select is((select count(*)::int from public.notifications where user_id='10000000-0000-4000-8000-000000000002'),1,
