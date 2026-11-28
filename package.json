@@ -3,6 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@12.3.4",
+  "pnpm": {
+    "overrides": {
+      "nanoid": "3.3.18",
+      "browserslist": "4.28.7",
+      "source-map-js": "1.2.2",
+      "baseline-browser-mapping": "2.11.0"
+    }
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
