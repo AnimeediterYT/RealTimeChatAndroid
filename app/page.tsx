@@ -273,14 +273,6 @@ export default function Page() {
     if (cursor < body.length) parts.push(body.slice(cursor))
     return parts
   }
-  const renderReactions = (messageId:string,kind:'room'|'private') => {'))
-    const matcher = new RegExp(`(@(?:${escaped.join('|')}))(?=$|\\s|[.,!?])`, 'gi')
-    return body.split(matcher).map((part, index) =>
-      part.startsWith('@') && names.some((name) => ('@' + name).toLowerCase() === part.toLowerCase())
-        ? <span className="message-mention" key={index}>{part}</span>
-        : part
-    )
-  }
   const renderReactions = (messageId:string,kind:'room'|'private') => {
     const source=kind==='room'?roomReactions:privateReactions
     const grouped=Array.from(new Set(source.filter((r)=>r.message_id===messageId).map((r)=>r.emoji)))
