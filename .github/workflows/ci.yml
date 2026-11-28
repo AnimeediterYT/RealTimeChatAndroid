@@ -79,6 +79,7 @@ jobs:
         run: supabase db reset
       - name: Run database security and collaboration tests
         run: supabase test db
+  # This one-off job runs only when the latest push commit explicitly contains [upgrade-next].
   upgrade-dependencies:
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[upgrade-next]')
     runs-on: ubuntu-latest
