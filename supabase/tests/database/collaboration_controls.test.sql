@@ -100,11 +100,11 @@ values
 set local role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000004","role":"authenticated","is_anonymous":false}',true);
-select lives_ok($select public.block_user('10000000-0000-4000-8000-000000000005')$,'registered user can block another account');
+select lives_ok('select public.block_user(''10000000-0000-4000-8000-000000000005'')','registered user can block another account');
 select ok(not private.can_interact_with('10000000-0000-4000-8000-000000000005'),'block prevents new social interactions');
 select ok(not private.is_conversation_member('10000000-0000-4000-8000-000000000006'),'block revokes access to an existing private conversation');
 select ok(not exists(select 1 from public.friendships where user_a='10000000-0000-4000-8000-000000000004' and user_b='10000000-0000-4000-8000-000000000005'),'blocking removes the friendship');
-select lives_ok($select public.unblock_user('10000000-0000-4000-8000-000000000005')$,'user can unblock an account');
+select lives_ok('select public.unblock_user(''10000000-0000-4000-8000-000000000005'')','user can unblock an account');
 select ok(private.can_interact_with('10000000-0000-4000-8000-000000000005'),'unblocking restores eligibility for future interaction');
 select ok(private.is_conversation_member('10000000-0000-4000-8000-000000000006'),'unblocking restores the original DM membership');
 
