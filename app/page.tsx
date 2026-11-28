@@ -288,11 +288,14 @@ export default function Page() {
     return true
   }
   const rememberRoom = (code: string) => {
-    setSavedRooms((previous) => {
-      const next = [code, ...previous.filter((saved) => saved !== code)].slice(0, 8)
-      localStorage.setItem('bubble_saved_rooms', JSON.stringify(next))
-      return next
-    })
+    let previous: string[] = []
+    try {
+      const parsed = JSON.parse(localStorage.getItem('bubble_saved_rooms') || '[]')
+      if (Array.isArray(parsed)) previous = parsed.filter((value): value is string => typeof value === 'string' && /^[A-Z0-9]{6}$/.test(value))
+    } catch {}
+    const next = [code, ...previous.filter((saved) => saved !== code)].slice(0, 8)
+    localStorage.setItem('bubble_saved_rooms', JSON.stringify(next))
+    setSavedRooms(next)
   }
   const openSavedRoom = async (code: string) => {
     if (!supabase || roomLoading) return
