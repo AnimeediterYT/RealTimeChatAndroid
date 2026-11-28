@@ -429,6 +429,22 @@ drop policy if exists room_presence_delete_self on public.room_presence;
 create policy room_presence_delete_self on public.room_presence
 for delete to authenticated using (user_id=(select auth.uid()));
 
+create or replace function public.prune_room_presence(p_room_id text)
+returns void language plpgsql security definer set search_path = ''
+as $
+begin
+  if (select auth.uid()) is null or not exists (
+    select 1 from public.room_memberships rm
+    where rm.room_id=p_room_id and rm.user_id=(select auth.uid())
+  ) then raise exception 'Room membership required'; end if;
+  delete from public.room_presence
+  where room_id=p_room_id and last_seen < now()-interval '2 minutes';
+end;
+$;
+revoke all on function public.prune_room_presence(text) from public, anon;
+grant execute on function public.prune_room_presence(text) to authenticated;
+
+
 -- Room channels and a small fixed role model. The existing UI continues to use
 -- the default #general channel until channel management controls are enabled.
 create table if not exists public.room_channels (
