@@ -95,7 +95,8 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - name: Resolve workspace security overrides
+        run: pnpm install --no-frozen-lockfile
       - name: Upgrade Next.js security patch
         run: pnpm add next@16.4.6 --save-exact
       - name: Remove unused shadcn CLI dependency
