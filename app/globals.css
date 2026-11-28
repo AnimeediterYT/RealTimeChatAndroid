@@ -691,3 +691,42 @@ html,body{background:#0d1020;color:#e8eaf4}
     inset:56px 0 calc(64px + env(safe-area-inset-bottom,0px)) 0;
   }
 }
+
+/* Inbox, notification, moderation, thread and presence affordances */
+.notification-panel{margin-top:18px}
+.notification-row{
+  display:flex;
+  width:100%;
+  align-items:center;
+  gap:12px;
+  padding:12px 14px;
+  border:1px solid transparent;
+  border-radius:12px;
+  background:transparent;
+  color:inherit;
+  text-align:left;
+}
+.notification-row:hover{background:#ffffff08;border-color:#ffffff12}
+.notification-row.notification-unread{background:#7869e812;border-color:#7869e82b}
+.notification-mark{width:34px;height:34px;display:grid;place-items:center;flex:none;border-radius:10px;background:#7869e820;color:#c7bcff}
+.notification-copy{display:grid;min-width:0;gap:3px;flex:1}
+.notification-copy strong{font-size:13px}
+.notification-copy small{overflow-wrap:anywhere;color:#aab2ca;font-size:12px}
+.notification-copy time{color:#79839f;font-size:10px}
+.notification-dot{width:8px;height:8px;flex:none;border-radius:50%;background:#9b8aff}
+.conversation-actions{display:flex;align-items:center;gap:8px}
+.message-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.message-reply{padding:4px 8px;border:1px solid #ffffff16;border-radius:7px;background:#ffffff06;color:#aeb8d2;font-size:11px}
+.message-reply:hover{background:#7869e822;color:#d2c9ff}
+.replying-banner{position:absolute;left:12px;right:12px;bottom:calc(100% + 5px);display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border:1px solid #7869e84d;border-radius:9px;background:#171d32;color:#d2c9ff;font-size:11px}
+.replying-banner button{display:grid;place-items:center;width:24px;height:24px;border:0;background:transparent;color:inherit}
+.thread-context{display:block;margin:0 0 4px;color:#a99aff;font-size:10px}
+.presence-indicator{width:8px;height:8px;flex:none;margin-left:auto;border-radius:50%;background:#68718a}
+.presence-indicator.online{background:#4bd39b;box-shadow:0 0 0 3px #4bd39b20}
+.block-profile-button{margin-top:12px;width:100%}
+@media(max-width:700px){
+  .notification-row{padding:10px 8px}
+  .conversation-actions{gap:5px}
+  .conversation-actions button{padding-inline:9px}
+  .replying-banner{left:7px;right:7px}
+}
