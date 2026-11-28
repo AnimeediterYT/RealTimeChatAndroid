@@ -672,3 +672,12 @@ html,body{background:#0d1020;color:#e8eaf4}
 }
 .message-composer .mention-suggestions button:hover,
 .message-composer .mention-suggestions button:focus-visible{background:#252e4b}
+
+.message-mention{
+  display:inline;
+  padding:1px 4px;
+  border-radius:4px;
+  background:#7869e833;
+  color:#c8beff;
+  font-weight:650;
+}
