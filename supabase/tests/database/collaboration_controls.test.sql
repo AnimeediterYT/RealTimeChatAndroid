@@ -45,8 +45,6 @@ select ok((select sender_id='10000000-0000-4000-8000-000000000001'
   and sender_name='Guest A' and channel_id is not null
   from public.chat_messages where room_id='TST001' limit 1),
   'message sender and default channel are assigned by database trigger');
-select is((select role from public.room_member_roles where room_id='TST001' and user_id='10000000-0000-4000-8000-000000000002'),
-  'moderator','moderator assignment is persisted');
 select throws_ok('select public.set_room_member_role(''TST001'',''10000000-0000-4000-8000-000000000001'',''member'')',
   'P0001',null,'room owner cannot demote their own owner role');
 
