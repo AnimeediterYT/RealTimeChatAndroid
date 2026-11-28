@@ -102,53 +102,54 @@ export default function Page() {
     if (!supabase || !user || savedRooms.length === 0) { setRoomUnreadCounts({}); return }
     let cancelled = false
     const channels: RealtimeChannel[] = []
-    const storageKey = `bubble_room_reads:${user.id}`
-    let readMap: Record<string, string> = {}
-    try {
-      const parsed = JSON.parse(localStorage.getItem(storageKey) || '{}')
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) readMap = parsed as Record<string, string>
-    } catch {}
     const activeCode = roomOpen && activeView === 'chat' ? room : ''
-    const now = new Date().toISOString()
-    for (const code of savedRooms) if (!readMap[code]) readMap[code] = now
-    if (activeCode) readMap[activeCode] = now
-    localStorage.setItem(storageKey, JSON.stringify(readMap))
-    if (activeCode) setRoomUnreadCounts((previous) => ({ ...previous, [activeCode]: 0 }))
-
     const loadUnread = async () => {
-      await Promise.all(savedRooms.map(async (code) => {
-        if (code === activeCode) return
-        const { count, error } = await supabase.from('chat_messages').select('id', { count: 'exact', head: true }).eq('room_id', code).gt('created_at', readMap[code])
-        if (cancelled || error) return
-        setRoomUnreadCounts((previous) => ({ ...previous, [code]: count || 0 }))
-        const channel = supabase.channel(`room-unread:${user.id}:${code}`)
-          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages', filter: `room_id=eq.${code}` }, () => {
-            if (activeCode === code) return
-            setRoomUnreadCounts((previous) => ({ ...previous, [code]: (previous[code] || 0) + 1 }))
-          })
-          .subscribe()
+      const { data: states, error } = await supabase.from('room_read_states')
+        .select('room_id,last_read_at').eq('user_id',user.id).in('room_id',savedRooms)
+      if (cancelled || error) return
+      const readMap:Record<string,string>={}
+      for(const state of states||[])readMap[state.room_id]=state.last_read_at
+      const now=new Date().toISOString()
+      for(const code of savedRooms)if(!readMap[code]){
+        readMap[code]=now
+        await supabase.from('room_read_states').upsert({room_id:code,user_id:user.id,last_read_at:now,updated_at:now},{onConflict:'room_id,user_id'})
+      }
+      if(activeCode){
+        readMap[activeCode]=now
+        await supabase.from('room_read_states').upsert({room_id:activeCode,user_id:user.id,last_read_at:now,updated_at:now},{onConflict:'room_id,user_id'})
+        setRoomUnreadCounts((previous)=>({...previous,[activeCode]:0}))
+      }
+      await Promise.all(savedRooms.map(async(code)=>{
+        if(code===activeCode)return
+        const {count,error:countError}=await supabase.from('chat_messages').select('id',{count:'exact',head:true})
+          .eq('room_id',code).gt('created_at',readMap[code])
+        if(cancelled||countError)return
+        setRoomUnreadCounts((previous)=>({...previous,[code]:count||0}))
+        const channel=supabase.channel(`room-unread:${user.id}:${code}`)
+          .on('postgres_changes',{event:'INSERT',schema:'public',table:'chat_messages',filter:`room_id=eq.${code}`},()=>{
+            if(activeCode===code)return
+            setRoomUnreadCounts((previous)=>({...previous,[code]:(previous[code]||0)+1}))
+          }).subscribe()
         channels.push(channel)
       }))
     }
     void loadUnread()
-    return () => {
-      cancelled = true
-      channels.forEach((channel) => supabase.removeChannel(channel))
+    const refresh=window.setInterval(()=>void loadUnread(),30_000)
+    return ()=>{
+      cancelled=true
+      window.clearInterval(refresh)
+      channels.forEach((channel)=>supabase.removeChannel(channel))
     }
-  }, [user?.id, savedRooms, room, roomOpen, activeView])
+  },[user?.id,savedRooms,room,roomOpen,activeView])
 
   useEffect(() => {
-    if (!user || !room || !roomOpen || activeView !== 'chat') return
-    const storageKey = `bubble_room_reads:${user.id}`
-    let readMap: Record<string, string> = {}
-    try {
-      const parsed = JSON.parse(localStorage.getItem(storageKey) || '{}')
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) readMap = parsed as Record<string, string>
-    } catch {}
-    readMap[room] = new Date().toISOString()
-    localStorage.setItem(storageKey, JSON.stringify(readMap))
-    setRoomUnreadCounts((previous) => ({ ...previous, [room]: 0 }))
-  }, [user?.id, room, roomOpen, activeView, roomMessages.length])
+    if (!supabase || !user || !room || !roomOpen || activeView !== 'chat') return
+    const readAt=new Date().toISOString()
+    setRoomUnreadCounts((previous)=>({...previous,[room]:0}))
+    void supabase.from('room_read_states').upsert({
+      room_id:room,user_id:user.id,last_read_at:readAt,updated_at:readAt
+    },{onConflict:'room_id,user_id'})
+  },[user?.id,room,roomOpen,activeView,roomMessages.length])
 
   const loadSocial = useCallback(async (current: User) => {
     if (!supabase) return
