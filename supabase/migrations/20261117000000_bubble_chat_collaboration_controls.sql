@@ -27,7 +27,19 @@ as $$
   );
 $$;
 revoke all on function private.users_blocked(uuid, uuid) from public, anon, authenticated;
-grant execute on function private.users_blocked(uuid, uuid) to authenticated;
+-- Keep the pair-check helper private. Expose only a caller-bound predicate so
+-- authenticated users cannot enumerate block relationships between other users.
+create or replace function private.can_interact_with(p_other_user_id uuid)
+returns boolean
+language sql stable security definer set search_path = ''
+as $
+  select (select auth.uid()) is not null
+    and p_other_user_id is not null
+    and (select auth.uid()) <> p_other_user_id
+    and not private.users_blocked((select auth.uid()), p_other_user_id);
+$;
+revoke all on function private.can_interact_with(uuid) from public, anon;
+grant execute on function private.can_interact_with(uuid) to authenticated;
 
 create or replace function private.is_conversation_member(p_conversation_id uuid)
 returns boolean
@@ -100,7 +112,7 @@ for insert to authenticated with check (
   sender_id = (select auth.uid())
   and receiver_id <> (select auth.uid())
   and status = 'pending'
-  and not private.users_blocked(sender_id, receiver_id)
+  and private.can_interact_with(receiver_id)
   and not exists (
     select 1 from public.friendships f
     where f.user_a = least(friend_requests.sender_id, friend_requests.receiver_id)
@@ -123,7 +135,8 @@ create index if not exists notifications_user_created_idx
   on public.notifications(user_id, created_at desc);
 alter table public.notifications enable row level security;
 revoke all on public.notifications from anon, authenticated;
-grant select, update on public.notifications to authenticated;
+grant select on public.notifications to authenticated;
+grant update (read_at) on public.notifications to authenticated;
 drop policy if exists notifications_select_own on public.notifications;
 create policy notifications_select_own on public.notifications
 for select to authenticated using (user_id = (select auth.uid()));
