@@ -207,6 +207,30 @@ drop trigger if exists private_messages_notify_activity on public.private_messag
 create trigger private_messages_notify_activity after insert on public.private_messages
 for each row execute function private.notify_chat_activity();
 
+create or replace function private.notify_friend_request_activity()
+returns trigger language plpgsql security definer set search_path = ''
+as $
+declare v_actor_name text;
+begin
+  select p.display_name into v_actor_name from public.profiles p where p.id=new.sender_id;
+  if tg_op='INSERT' and new.status='pending' then
+    insert into public.notifications(user_id,actor_id,kind,title,body,href)
+    values(new.receiver_id,new.sender_id,'friend_request','New friend request',
+      coalesce(v_actor_name,'Someone') || ' sent you a friend request','/?view=requests');
+  elsif tg_op='UPDATE' and old.status='pending' and new.status='accepted' then
+    insert into public.notifications(user_id,actor_id,kind,title,body,href)
+    values(new.sender_id,new.receiver_id,'friend_request','Friend request accepted',
+      'Your friend request was accepted','/?view=friends');
+  end if;
+  return new;
+end;
+$;
+revoke all on function private.notify_friend_request_activity() from public, anon, authenticated;
+drop trigger if exists friend_requests_notify_activity on public.friend_requests;
+create trigger friend_requests_notify_activity
+after insert or update of status on public.friend_requests
+for each row execute function private.notify_friend_request_activity();
+
 create or replace function private.enforce_message_limits()
 returns trigger
 language plpgsql security definer set search_path = ''
