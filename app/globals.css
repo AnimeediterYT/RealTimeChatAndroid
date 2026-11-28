@@ -767,3 +767,7 @@ html,body{background:#0d1020;color:#e8eaf4}
 .member-role-label{display:inline-block;margin-left:6px;padding:2px 5px;border-radius:5px;background:#7869e820;color:#c8beff;font-size:9px;text-transform:uppercase}
 .member-role-toggle{margin-left:auto;padding:4px 7px;border:1px solid #ffffff18;border-radius:6px;background:#ffffff08;color:#bfc8dd;font-size:9px}
 .member-role-toggle:hover{background:#7869e822;color:#d2c9ff}
+
+.settings-value.preference-on{border-color:#4bd39b55;background:#4bd39b16;color:#79e4b5}
+.settings-row[aria-pressed]{cursor:pointer}
+.settings-row[aria-pressed]:hover{background:#ffffff08}
