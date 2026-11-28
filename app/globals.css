@@ -520,7 +520,7 @@ html,body{background:#0d1020;color:#e8eaf4}
 
 /* Mobile navigation, safe-area and chat viewport corrections */
 @media(max-width:700px){
-  .discord-shell{height:100dvh;min-height:0;overflow:hidden}
+  .discord-shell{height:var(--bubble-viewport-height,100dvh);min-height:0;overflow:hidden}
   .workspace-main{min-height:0;overflow:hidden}
   .workspace-content{
     min-height:0;
