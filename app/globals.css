@@ -759,3 +759,11 @@ html,body{background:#0d1020;color:#e8eaf4}
 .message-attachment span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .message-attachment small{flex:none;color:#aeb8d2;font-size:10px}
 .message-attachment:hover{background:#7869e822}
+
+.channel-create-form{display:flex;gap:6px;margin:7px 4px 9px}
+.channel-create-form input{min-width:0;flex:1;height:32px;padding:0 9px;border:1px solid #ffffff16;border-radius:8px;background:#101629;color:#e8eaf4;font-size:11px}
+.channel-create-form button{width:32px;height:32px;display:grid;place-items:center;border:1px solid #ffffff16;border-radius:8px;background:#7869e822;color:#d2c9ff}
+.channel-create-form button:disabled{opacity:.45}
+.member-role-label{display:inline-block;margin-left:6px;padding:2px 5px;border-radius:5px;background:#7869e820;color:#c8beff;font-size:9px;text-transform:uppercase}
+.member-role-toggle{margin-left:auto;padding:4px 7px;border:1px solid #ffffff18;border-radius:6px;background:#ffffff08;color:#bfc8dd;font-size:9px}
+.member-role-toggle:hover{background:#7869e822;color:#d2c9ff}
