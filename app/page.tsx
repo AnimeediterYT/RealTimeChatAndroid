@@ -99,6 +99,26 @@ export default function Page() {
   }, [])
 
   useEffect(() => {
+    if (!supabase || !user || user.is_anonymous) return
+    let active=true
+    const syncJoinedRooms=async()=>{
+      const {data,error}=await supabase.from('room_memberships').select('room_id,joined_at')
+        .eq('user_id',user.id).order('joined_at',{ascending:false}).limit(8)
+      if(!active||error)return
+      setSavedRooms((previous)=>{
+        const merged=Array.from(new Set([...(data||[]).map((row)=>row.room_id),...previous])).slice(0,8)
+        localStorage.setItem('bubble_saved_rooms',JSON.stringify(merged))
+        return merged
+      })
+    }
+    void syncJoinedRooms()
+    const channel=supabase.channel(`joined-rooms:${user.id}`)
+      .on('postgres_changes',{event:'*',schema:'public',table:'room_memberships',filter:`user_id=eq.${user.id}`},()=>void syncJoinedRooms())
+      .subscribe()
+    return ()=>{active=false;void supabase.removeChannel(channel)}
+  },[user?.id])
+
+  useEffect(() => {
     if (!supabase || !user || savedRooms.length === 0) { setRoomUnreadCounts({}); return }
     let cancelled = false
     const channels: RealtimeChannel[] = []
