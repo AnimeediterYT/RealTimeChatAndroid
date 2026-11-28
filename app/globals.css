@@ -771,3 +771,23 @@ html,body{background:#0d1020;color:#e8eaf4}
 .settings-value.preference-on{border-color:#4bd39b55;background:#4bd39b16;color:#79e4b5}
 .settings-row[aria-pressed]{cursor:pointer}
 .settings-row[aria-pressed]:hover{background:#ffffff08}
+
+.notification-header-button{position:relative}
+.header-unread-badge{
+  position:absolute;
+  top:-5px;
+  right:-6px;
+  min-width:16px;
+  height:16px;
+  display:grid;
+  place-items:center;
+  padding:0 4px;
+  border:2px solid #101629;
+  border-radius:99px;
+  background:#df637c;
+  color:#fff;
+  font-size:9px;
+  font-weight:800;
+  line-height:1;
+}
+.mobile-unread-dot{position:absolute;top:5px;right:calc(50% - 19px);width:7px;height:7px;border:1px solid #101629;border-radius:50%;background:#df637c}
