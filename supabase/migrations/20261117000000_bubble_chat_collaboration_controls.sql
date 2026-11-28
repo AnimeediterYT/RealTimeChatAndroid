@@ -1,0 +1,491 @@
+-- Incremental collaboration, moderation, and abuse controls.
+-- Existing room/message/conversation rows are preserved. Direct writes remain
+-- subject to RLS; privileged operations are narrow RPCs with explicit checks.
+
+create table if not exists public.user_blocks (
+  blocker_id uuid not null references auth.users(id) on delete cascade,
+  blocked_id uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker_id, blocked_id),
+  constraint user_blocks_not_self check (blocker_id <> blocked_id)
+);
+alter table public.user_blocks enable row level security;
+revoke all on public.user_blocks from anon, authenticated;
+grant select on public.user_blocks to authenticated;
+drop policy if exists user_blocks_select_self on public.user_blocks;
+create policy user_blocks_select_self on public.user_blocks
+for select to authenticated using (blocker_id = (select auth.uid()));
+
+create or replace function private.users_blocked(p_user_a uuid, p_user_b uuid)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (
+    select 1 from public.user_blocks b
+    where (b.blocker_id = p_user_a and b.blocked_id = p_user_b)
+       or (b.blocker_id = p_user_b and b.blocked_id = p_user_a)
+  );
+$$;
+revoke all on function private.users_blocked(uuid, uuid) from public, anon, authenticated;
+grant execute on function private.users_blocked(uuid, uuid) to authenticated;
+
+create or replace function private.is_conversation_member(p_conversation_id uuid)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select (select auth.uid()) is not null
+    and not coalesce(((select auth.jwt()) ->> 'is_anonymous')::boolean, false)
+    and exists (
+      select 1 from public.private_conversation_members m
+      where m.conversation_id = p_conversation_id
+        and m.user_id = (select auth.uid())
+    )
+    and not exists (
+      select 1
+      from public.private_conversation_members mine
+      join public.private_conversation_members theirs
+        on theirs.conversation_id = mine.conversation_id
+      where mine.conversation_id = p_conversation_id
+        and mine.user_id = (select auth.uid())
+        and private.users_blocked(mine.user_id, theirs.user_id)
+    );
+$$;
+revoke all on function private.is_conversation_member(uuid) from public, anon;
+grant execute on function private.is_conversation_member(uuid) to authenticated;
+
+create or replace function public.block_user(p_user_id uuid)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare v_user uuid := (select auth.uid());
+begin
+  if v_user is null
+     or coalesce(((select auth.jwt()) ->> 'is_anonymous')::boolean, false)
+     or p_user_id is null or p_user_id = v_user then
+    raise exception 'Invalid user to block';
+  end if;
+  if not exists (select 1 from auth.users where id = p_user_id and not is_anonymous) then
+    raise exception 'User not found';
+  end if;
+  insert into public.user_blocks(blocker_id, blocked_id)
+  values (v_user, p_user_id) on conflict do nothing;
+
+  delete from public.friendships
+  where user_a = least(v_user, p_user_id) and user_b = greatest(v_user, p_user_id);
+  delete from public.friend_requests
+  where (sender_id = v_user and receiver_id = p_user_id)
+     or (sender_id = p_user_id and receiver_id = v_user);
+end;
+$$;
+
+create or replace function public.unblock_user(p_user_id uuid)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if (select auth.uid()) is null
+     or coalesce(((select auth.jwt()) ->> 'is_anonymous')::boolean, false)
+     or p_user_id is null then raise exception 'Invalid user to unblock'; end if;
+  delete from public.user_blocks
+  where blocker_id = (select auth.uid()) and blocked_id = p_user_id;
+end;
+$$;
+revoke all on function public.block_user(uuid) from public, anon;
+revoke all on function public.unblock_user(uuid) from public, anon;
+grant execute on function public.block_user(uuid), public.unblock_user(uuid) to authenticated;
+
+drop policy if exists friend_requests_insert_sender on public.friend_requests;
+create policy friend_requests_insert_sender on public.friend_requests
+for insert to authenticated with check (
+  sender_id = (select auth.uid())
+  and receiver_id <> (select auth.uid())
+  and status = 'pending'
+  and not private.users_blocked(sender_id, receiver_id)
+  and not exists (
+    select 1 from public.friendships f
+    where f.user_a = least(friend_requests.sender_id, friend_requests.receiver_id)
+      and f.user_b = greatest(friend_requests.sender_id, friend_requests.receiver_id)
+  )
+);
+
+create table if not exists public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  actor_id uuid references auth.users(id) on delete set null,
+  kind text not null check (kind in ('room_message','private_message','mention','friend_request','system')),
+  title text not null,
+  body text not null default '',
+  href text,
+  created_at timestamptz not null default now(),
+  read_at timestamptz
+);
+create index if not exists notifications_user_created_idx
+  on public.notifications(user_id, created_at desc);
+alter table public.notifications enable row level security;
+revoke all on public.notifications from anon, authenticated;
+grant select, update on public.notifications to authenticated;
+drop policy if exists notifications_select_own on public.notifications;
+create policy notifications_select_own on public.notifications
+for select to authenticated using (user_id = (select auth.uid()));
+drop policy if exists notifications_mark_read_own on public.notifications;
+create policy notifications_mark_read_own on public.notifications
+for update to authenticated using (user_id = (select auth.uid()))
+with check (user_id = (select auth.uid()));
+revoke insert, delete on public.notifications from anon, authenticated;
+
+create or replace function private.notify_chat_activity()
+returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if tg_table_name = 'chat_messages' then
+    insert into public.notifications(user_id, actor_id, kind, title, body, href)
+    select rm.user_id, new.sender_id,
+      case when position('@' || coalesce((select p.username from public.profiles p where p.id=rm.user_id), '') in new.body) > 0
+        then 'mention' else 'room_message' end,
+      case when position('@' || coalesce((select p.username from public.profiles p where p.id=rm.user_id), '') in new.body) > 0
+        then 'You were mentioned' else 'New room message' end,
+      left(new.sender_name || ': ' || new.body, 180),
+      '/?room=' || new.room_id
+    from public.room_memberships rm
+    where rm.room_id = new.room_id
+      and rm.user_id <> new.sender_id
+      and not private.users_blocked(new.sender_id, rm.user_id);
+  elsif tg_table_name = 'private_messages' then
+    insert into public.notifications(user_id, actor_id, kind, title, body, href)
+    select m.user_id, new.sender_id, 'private_message', 'New private message',
+      left(new.body, 180), '/?conversation=' || new.conversation_id::text
+    from public.private_conversation_members m
+    where m.conversation_id = new.conversation_id
+      and m.user_id <> new.sender_id
+      and not private.users_blocked(new.sender_id, m.user_id);
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.notify_chat_activity() from public, anon, authenticated;
+drop trigger if exists chat_messages_notify_activity on public.chat_messages;
+create trigger chat_messages_notify_activity after insert on public.chat_messages
+for each row execute function private.notify_chat_activity();
+drop trigger if exists private_messages_notify_activity on public.private_messages;
+create trigger private_messages_notify_activity after insert on public.private_messages
+for each row execute function private.notify_chat_activity();
+
+create or replace function private.enforce_message_limits()
+returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_user uuid := (select auth.uid());
+  v_count integer;
+begin
+  if v_user is null then raise exception 'Authentication required'; end if;
+  if char_length(btrim(new.body)) < 1 or char_length(new.body) > 2000 then
+    raise exception 'Messages must contain 1 to 2000 characters';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(v_user::text, 0));
+  if tg_table_name = 'chat_messages' then
+    select count(*) into v_count from public.chat_messages
+    where sender_id = v_user and created_at > now() - interval '10 seconds';
+  else
+    select count(*) into v_count from public.private_messages
+    where sender_id = v_user and created_at > now() - interval '10 seconds';
+  end if;
+  if v_count >= 8 then raise exception 'You are sending messages too quickly. Try again shortly.'; end if;
+  return new;
+end;
+$$;
+revoke all on function private.enforce_message_limits() from public, anon, authenticated;
+drop trigger if exists chat_messages_rate_limit on public.chat_messages;
+create trigger chat_messages_rate_limit before insert on public.chat_messages
+for each row execute function private.enforce_message_limits();
+drop trigger if exists private_messages_rate_limit on public.private_messages;
+create trigger private_messages_rate_limit before insert on public.private_messages
+for each row execute function private.enforce_message_limits();
+
+-- Attach the previously missing sender identity trigger. The sender is derived
+-- from the Auth session and room membership, never from client-supplied fields.
+drop trigger if exists chat_messages_set_sender on public.chat_messages;
+create trigger chat_messages_set_sender before insert on public.chat_messages
+for each row execute function public.set_chat_message_sender();
+
+-- Thread replies are stored as normal messages with a validated same-room parent.
+alter table public.chat_messages
+  add column if not exists parent_message_id uuid references public.chat_messages(id) on delete set null;
+create index if not exists chat_messages_parent_idx on public.chat_messages(parent_message_id)
+where parent_message_id is not null;
+create or replace function private.validate_room_reply()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare v_parent_room text;
+begin
+  if new.parent_message_id is null then return new; end if;
+  select room_id into v_parent_room from public.chat_messages where id = new.parent_message_id;
+  if v_parent_room is null or v_parent_room <> new.room_id then
+    raise exception 'A reply must belong to the same room as its parent message';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.validate_room_reply() from public, anon, authenticated;
+drop trigger if exists chat_messages_validate_reply on public.chat_messages;
+create trigger chat_messages_validate_reply before insert or update of parent_message_id, room_id
+on public.chat_messages for each row execute function private.validate_room_reply();
+
+-- Private attachment bucket: objects are namespaced by room and uploader.
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values ('chat-attachments','chat-attachments',false,10485760,
+  array['image/jpeg','image/png','image/webp','application/pdf','text/plain'])
+on conflict (id) do update set public=false,file_size_limit=10485760,
+  allowed_mime_types=excluded.allowed_mime_types;
+drop policy if exists chat_attachments_select_room_member on storage.objects;
+create policy chat_attachments_select_room_member on storage.objects
+for select to authenticated using (
+  bucket_id='chat-attachments'
+  and exists (
+    select 1 from public.room_memberships rm
+    where rm.room_id = (storage.foldername(name))[1]
+      and rm.user_id = (select auth.uid())
+  )
+);
+drop policy if exists chat_attachments_insert_room_member on storage.objects;
+create policy chat_attachments_insert_room_member on storage.objects
+for insert to authenticated with check (
+  bucket_id='chat-attachments'
+  and (storage.foldername(name))[2] = (select auth.uid())::text
+  and exists (
+    select 1 from public.room_memberships rm
+    where rm.room_id = (storage.foldername(name))[1]
+      and rm.user_id = (select auth.uid())
+  )
+);
+drop policy if exists chat_attachments_delete_own on storage.objects;
+create policy chat_attachments_delete_own on storage.objects
+for delete to authenticated using (
+  bucket_id='chat-attachments'
+  and (storage.foldername(name))[2] = (select auth.uid())::text
+);
+
+-- Realtime presence is private and room membership is checked at subscription.
+alter table realtime.messages enable row level security;
+drop policy if exists bubble_room_presence_read on realtime.messages;
+create policy bubble_room_presence_read on realtime.messages
+for select to authenticated using (
+  extension = 'presence'
+  and split_part((select realtime.topic()), ':', 1) = 'room'
+  and exists (
+    select 1 from public.room_memberships rm
+    where rm.room_id = split_part((select realtime.topic()), ':', 2)
+      and rm.user_id = (select auth.uid())
+  )
+);
+drop policy if exists bubble_room_presence_write on realtime.messages;
+create policy bubble_room_presence_write on realtime.messages
+for insert to authenticated with check (
+  extension = 'presence'
+  and split_part((select realtime.topic()), ':', 1) = 'room'
+  and exists (
+    select 1 from public.room_memberships rm
+    where rm.room_id = split_part((select realtime.topic()), ':', 2)
+      and rm.user_id = (select auth.uid())
+  )
+);
+
+-- Room channels and a small fixed role model. The existing UI continues to use
+-- the default #general channel until channel management controls are enabled.
+create table if not exists public.room_channels (
+  id uuid primary key default gen_random_uuid(),
+  room_id text not null references public.chat_rooms(room_id) on delete cascade,
+  name text not null,
+  slug text not null,
+  channel_type text not null default 'text' check (channel_type in ('text','voice','stage')),
+  position integer not null default 0,
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  unique(room_id, slug),
+  constraint room_channels_name_length check (char_length(btrim(name)) between 1 and 40),
+  constraint room_channels_slug_format check (slug ~ '^[a-z0-9-]{1,40}$')
+);
+create index if not exists room_channels_room_position_idx on public.room_channels(room_id, position);
+alter table public.room_channels enable row level security;
+revoke all on public.room_channels from anon, authenticated;
+grant select on public.room_channels to authenticated;
+drop policy if exists room_channels_select_member on public.room_channels;
+create policy room_channels_select_member on public.room_channels
+for select to authenticated using (private.is_room_member(room_id));
+
+create table if not exists public.room_member_roles (
+  room_id text not null references public.chat_rooms(room_id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  role text not null default 'member' check (role in ('owner','moderator','member')),
+  assigned_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  primary key(room_id,user_id)
+);
+alter table public.room_member_roles enable row level security;
+revoke all on public.room_member_roles from anon, authenticated;
+grant select on public.room_member_roles to authenticated;
+drop policy if exists room_member_roles_select_member on public.room_member_roles;
+create policy room_member_roles_select_member on public.room_member_roles
+for select to authenticated using (private.is_room_member(room_id));
+
+insert into public.room_channels(room_id,name,slug,channel_type,position,created_by)
+select r.room_id,'general','general','text',0,r.created_by
+from public.chat_rooms r
+on conflict(room_id,slug) do nothing;
+insert into public.room_member_roles(room_id,user_id,role,assigned_by)
+select r.room_id,r.created_by,'owner',r.created_by from public.chat_rooms r
+on conflict(room_id,user_id) do nothing;
+
+alter table public.chat_messages
+  add column if not exists channel_id uuid references public.room_channels(id) on delete set null;
+update public.chat_messages m set channel_id=c.id
+from public.room_channels c
+where c.room_id=m.room_id and c.slug='general' and m.channel_id is null;
+create index if not exists chat_messages_channel_created_idx
+  on public.chat_messages(channel_id,created_at);
+
+create or replace function public.create_room_channel(
+  p_room_id text, p_name text, p_channel_type text default 'text'
+)
+returns public.room_channels
+language plpgsql security definer set search_path = ''
+as $$
+declare v_user uuid := (select auth.uid()); v_slug text; v_row public.room_channels;
+begin
+  if v_user is null or p_channel_type not in ('text','voice','stage') then
+    raise exception 'Invalid channel request';
+  end if;
+  if not exists (
+    select 1 from public.room_member_roles rr
+    where rr.room_id=p_room_id and rr.user_id=v_user and rr.role in ('owner','moderator')
+  ) then raise exception 'Only room moderators can create channels'; end if;
+  v_slug := trim(both '-' from regexp_replace(lower(btrim(p_name)), '[^a-z0-9]+', '-', 'g'));
+  if char_length(v_slug) not between 1 and 40 then raise exception 'Channel name must be 1 to 40 characters'; end if;
+  insert into public.room_channels(room_id,name,slug,channel_type,position,created_by)
+  values(p_room_id,left(btrim(p_name),40),v_slug,p_channel_type,
+    coalesce((select max(position)+1 from public.room_channels where room_id=p_room_id),1),v_user)
+  returning * into v_row;
+  return v_row;
+end;
+$$;
+revoke all on function public.create_room_channel(text,text,text) from public, anon;
+grant execute on function public.create_room_channel(text,text,text) to authenticated;
+
+create or replace function public.set_room_member_role(p_room_id text,p_user_id uuid,p_role text)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if p_role not in ('moderator','member') or p_user_id is null
+    or not exists(select 1 from public.room_member_roles rr
+      where rr.room_id=p_room_id and rr.user_id=(select auth.uid()) and rr.role='owner') then
+    raise exception 'Only the room owner can assign moderator/member roles';
+  end if;
+  if not exists(select 1 from public.room_memberships rm
+    where rm.room_id=p_room_id and rm.user_id=p_user_id) then
+    raise exception 'User is not a member of this room';
+  end if;
+  insert into public.room_member_roles(room_id,user_id,role,assigned_by)
+  values(p_room_id,p_user_id,p_role,(select auth.uid()))
+  on conflict(room_id,user_id) do update set role=excluded.role,assigned_by=excluded.assigned_by;
+end;
+$$;
+revoke all on function public.set_room_member_role(text,uuid,text) from public, anon;
+grant execute on function public.set_room_member_role(text,uuid,text) to authenticated;
+
+create or replace function public.create_chat_room(p_room_id text,p_display_name text default null)
+returns text language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_user uuid := (select auth.uid());
+  v_code text := upper(p_room_id);
+  v_name text;
+  v_is_anonymous boolean := coalesce(((select auth.jwt()) ->> 'is_anonymous')::boolean,false);
+begin
+  if v_user is null then raise exception 'Authentication required'; end if;
+  if v_code !~ '^[A-Z0-9]{6}$' then raise exception 'Room code must be six characters'; end if;
+  if v_is_anonymous then v_name:=left(btrim(coalesce(p_display_name,'')),24);
+  else
+    select left(btrim(coalesce(p.display_name,'Member')),24) into v_name
+    from public.profiles p where p.id=v_user;
+    v_name:=coalesce(v_name,'Member');
+  end if;
+  if char_length(v_name)<1 then raise exception 'Enter a guest display name'; end if;
+  insert into public.chat_rooms(room_id,created_by) values(v_code,v_user);
+  insert into public.room_memberships(room_id,user_id,display_name) values(v_code,v_user,v_name);
+  insert into public.room_channels(room_id,name,slug,channel_type,position,created_by)
+    values(v_code,'general','general','text',0,v_user);
+  insert into public.room_member_roles(room_id,user_id,role,assigned_by)
+    values(v_code,v_user,'owner',v_user);
+  return v_code;
+end;
+$$;
+
+create or replace function public.join_chat_room(p_room_id text,p_display_name text default null)
+returns text language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_user uuid := (select auth.uid());
+  v_code text := upper(p_room_id);
+  v_name text;
+  v_is_anonymous boolean := coalesce(((select auth.jwt()) ->> 'is_anonymous')::boolean,false);
+begin
+  if v_user is null then raise exception 'Authentication required'; end if;
+  if v_code !~ '^[A-Z0-9]{6}$' then raise exception 'Room code must be six characters'; end if;
+  if not exists(select 1 from public.chat_rooms r where r.room_id=v_code) then
+    raise exception 'Room not found';
+  end if;
+  if v_is_anonymous then v_name:=left(btrim(coalesce(p_display_name,'')),24);
+  else
+    select left(btrim(coalesce(p.display_name,'Member')),24) into v_name
+    from public.profiles p where p.id=v_user;
+    v_name:=coalesce(v_name,'Member');
+  end if;
+  if char_length(v_name)<1 then raise exception 'Enter a guest display name'; end if;
+  insert into public.room_memberships(room_id,user_id,display_name)
+  values(v_code,v_user,v_name)
+  on conflict(room_id,user_id) do update set display_name=excluded.display_name;
+  insert into public.room_member_roles(room_id,user_id,role,assigned_by)
+  values(v_code,v_user,'member',v_user) on conflict(room_id,user_id) do nothing;
+  insert into public.room_channels(room_id,name,slug,channel_type,position,created_by)
+  values(v_code,'general','general','text',0,null) on conflict(room_id,slug) do nothing;
+  return v_code;
+end;
+$$;
+
+revoke all on function public.create_chat_room(text,text), public.join_chat_room(text,text) from public, anon;
+grant execute on function public.create_chat_room(text,text), public.join_chat_room(text,text) to authenticated;
+
+create or replace function public.set_chat_message_sender()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare v_user uuid := (select auth.uid()); v_name text; v_channel uuid;
+begin
+  if v_user is null then raise exception 'Authentication required'; end if;
+  select m.display_name into v_name from public.room_memberships m
+  where m.room_id=new.room_id and m.user_id=v_user;
+  if v_name is null then raise exception 'Join this room before sending messages'; end if;
+  if new.channel_id is null then
+    select c.id into v_channel from public.room_channels c
+    where c.room_id=new.room_id and c.slug='general';
+    new.channel_id:=v_channel;
+  elsif not exists(select 1 from public.room_channels c where c.id=new.channel_id and c.room_id=new.room_id) then
+    raise exception 'Channel does not belong to this room';
+  end if;
+  new.sender_id:=v_user;
+  new.sender_name:=v_name;
+  return new;
+end;
+$$;
+revoke all on function public.set_chat_message_sender() from public, anon, authenticated;
+
+do $$
+begin
+  if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='notifications') then
+    alter publication supabase_realtime add table public.notifications;
+  end if;
+  if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='room_channels') then
+    alter publication supabase_realtime add table public.room_channels;
+  end if;
+end $$;
