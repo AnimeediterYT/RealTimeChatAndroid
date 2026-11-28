@@ -37,26 +37,26 @@ revoke all on function private.users_blocked(uuid, uuid) from public, anon, auth
 create or replace function private.can_interact_with(p_other_user_id uuid)
 returns boolean
 language sql stable security definer set search_path = ''
-as $
+as $$
   select (select auth.uid()) is not null
     and p_other_user_id is not null
     and (select auth.uid()) <> p_other_user_id
     and not private.users_blocked((select auth.uid()), p_other_user_id);
-$;
+$$;
 revoke all on function private.can_interact_with(uuid) from public, anon;
 
 grant execute on function private.can_interact_with(uuid) to authenticated;
 
 create or replace function private.reject_blocked_conversation()
 returns trigger language plpgsql security definer set search_path = ''
-as $
+as $$
 begin
   if private.users_blocked(new.user_a,new.user_b) then
     raise exception 'This conversation is unavailable';
   end if;
   return new;
 end;
-$;
+$$;
 revoke all on function private.reject_blocked_conversation() from public, anon, authenticated;
 drop trigger if exists private_conversations_reject_blocked on public.private_conversations;
 create trigger private_conversations_reject_blocked
@@ -209,7 +209,7 @@ for each row execute function private.notify_chat_activity();
 
 create or replace function private.notify_friend_request_activity()
 returns trigger language plpgsql security definer set search_path = ''
-as $
+as $$
 declare v_actor_name text;
 begin
   select p.display_name into v_actor_name from public.profiles p where p.id=new.sender_id;
@@ -224,7 +224,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 revoke all on function private.notify_friend_request_activity() from public, anon, authenticated;
 drop trigger if exists friend_requests_notify_activity on public.friend_requests;
 create trigger friend_requests_notify_activity
