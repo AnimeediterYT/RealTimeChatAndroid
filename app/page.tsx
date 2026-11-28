@@ -178,7 +178,7 @@ export default function Page() {
   }, [])
 
   useEffect(() => {
-    if (!user || user.is_anonymous || !supabase) { setNotifications([]); setBlockedUsers([]); return }
+    if (!user || user.is_anonymous || !supabase) { setNotifications([]); setBlockedUsers([]); setNotificationPreferences(DEFAULT_NOTIFICATION_PREFERENCES); return }
     let active = true
     void loadNotifications(user)
     supabase.from('user_blocks').select('blocked_id').eq('blocker_id', user.id)
