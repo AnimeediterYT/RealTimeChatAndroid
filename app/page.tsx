@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { createClient, type RealtimeChannel, type User } from '@supabase/supabase-js'
 import { Bell, Check, CircleUserRound, ChevronDown, ChevronRight, Compass, Copy, Crown, Hash, Home, ImagePlus, LayoutDashboard, Menu, MessageCircle, Palette, Plus, Search, Send, Server, Settings, ShieldCheck, ShoppingBag, Sparkles, Store, UserPlus, Users, X } from 'lucide-react'
 
-type RoomMessage = { id: string; room_id: string; sender_name: string; body: string; reaction?: string | null; created_at: string }
+type RoomMessage = { id: string; room_id: string; sender_name: string; body: string; parent_message_id?: string | null; reaction?: string | null; created_at: string }
+type NotificationItem = { id: string; actor_id: string | null; kind: string; title: string; body: string; href: string | null; created_at: string; read_at: string | null }
 type Profile = { id: string; username: string; display_name: string; bio: string; avatar_url?: string | null }
 type FriendRequest = { id: string; sender_id: string; receiver_id: string; status: string; created_at: string }
 type Friendship = { id: string; user_a: string; user_b: string }
@@ -42,10 +43,10 @@ export default function Page() {
   const [authMode, setAuthMode] = useState<'sign-in' | 'sign-up'>('sign-up')
   const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [displayName, setDisplayName] = useState(''); const [username, setUsername] = useState(''); const [bio, setBio] = useState(''); const [avatarUrl, setAvatarUrl] = useState(''); const [guestName, setGuestName] = useState(''); const [guestMode, setGuestMode] = useState(false); const [authError, setAuthError] = useState(''); const [busy, setBusy] = useState('')
   const [room, setRoom] = useState(''); const [roomInput, setRoomInput] = useState(''); const [roomOpen, setRoomOpen] = useState(false); const [savedRooms, setSavedRooms] = useState<string[]>([]); const [roomUnreadCounts, setRoomUnreadCounts] = useState<Record<string, number>>({}); const [roomText, setRoomText] = useState(''); const [mentionQuery, setMentionQuery] = useState<string | null>(null); const [roomMessages, setRoomMessages] = useState<RoomMessage[]>([]); const [roomLoading, setRoomLoading] = useState(false); const [roomError, setRoomError] = useState(''); const [copied, setCopied] = useState(false)
-  const [profiles, setProfiles] = useState<Profile[]>([]); const [requests, setRequests] = useState<FriendRequest[]>([]); const [friendships, setFriendships] = useState<Friendship[]>([]); const [search, setSearch] = useState(''); const [socialLoading, setSocialLoading] = useState(false); const [socialError, setSocialError] = useState('')
+  const [profiles, setProfiles] = useState<Profile[]>([]); const [requests, setRequests] = useState<FriendRequest[]>([]); const [friendships, setFriendships] = useState<Friendship[]>([]); const [notifications, setNotifications] = useState<NotificationItem[]>([]); const [blockedUsers, setBlockedUsers] = useState<string[]>([]); const [search, setSearch] = useState(''); const [socialLoading, setSocialLoading] = useState(false); const [socialError, setSocialError] = useState('')
   const [conversation, setConversation] = useState<PrivateConversation | null>(null); const [conversations, setConversations] = useState<PrivateConversation[]>([]); const [privateMessages, setPrivateMessages] = useState<PrivateMessage[]>([]); const [privateText, setPrivateText] = useState('')
   const [activeView, setActiveView] = useState<'servers' | 'chat' | 'inbox' | 'friends' | 'requests' | 'discover' | 'profile' | 'shop' | 'settings'>('servers'); const [roomMembers, setRoomMembers] = useState<RoomMember[]>([])
-  const [channelsCollapsed, setChannelsCollapsed] = useState(false); const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false); const [messageSearchOpen, setMessageSearchOpen] = useState(false); const [messageSearch, setMessageSearch] = useState('')
+  const [channelsCollapsed, setChannelsCollapsed] = useState(false); const [onlineRoomUsers, setOnlineRoomUsers] = useState<string[]>([]); const [replyingTo, setReplyingTo] = useState<RoomMessage | null>(null); const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false); const [messageSearchOpen, setMessageSearchOpen] = useState(false); const [messageSearch, setMessageSearch] = useState('')
   const [decoration, setDecoration] = useState('none'); const [shopCategory, setShopCategory] = useState('avatar-decorations'); const [shopSearch, setShopSearch] = useState(''); const [ownedCosmeticIds, setOwnedCosmeticIds] = useState<string[]>([]); const [equippedCosmetics, setEquippedCosmetics] = useState<Record<string, Record<string, string>>>({}); const [roomReactions, setRoomReactions] = useState<MessageReaction[]>([]); const [privateReactions, setPrivateReactions] = useState<MessageReaction[]>([]); const [emojiPicker, setEmojiPicker] = useState<'room' | 'private' | null>(null); const [reactionTarget, setReactionTarget] = useState<{ messageId: string; kind: 'room' | 'private' } | null>(null); const [deviceMode, setDeviceMode] = useState<'mobile' | 'tablet' | 'desktop'>('desktop')
   const rememberRoom = useCallback((code: string) => {
     let previous: string[] = []
@@ -164,6 +165,71 @@ export default function Page() {
     setProfiles((people.data || []) as Profile[]); setRequests((req.data || []) as FriendRequest[]); setFriendships((friends.data || []) as Friendship[]); setSocialLoading(false)
   }, [])
 
+  const loadNotifications = useCallback(async (current: User) => {
+    if (!supabase || current.is_anonymous) { setNotifications([]); return }
+    const { data, error } = await supabase.from('notifications')
+      .select('id,actor_id,kind,title,body,href,created_at,read_at')
+      .order('created_at', { ascending: false }).limit(50)
+    if (!error) setNotifications((data || []) as NotificationItem[])
+  }, [])
+
+  useEffect(() => {
+    if (!user || user.is_anonymous || !supabase) { setNotifications([]); setBlockedUsers([]); return }
+    let active = true
+    void loadNotifications(user)
+    supabase.from('user_blocks').select('blocked_id').eq('blocker_id', user.id)
+      .then(({ data }) => { if (active) setBlockedUsers((data || []).map((row) => row.blocked_id)) })
+    const channel = supabase.channel(`account-activity:${user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, (payload) => {
+        if (payload.eventType === 'DELETE') setNotifications((prev) => prev.filter((item) => item.id !== (payload.old as NotificationItem).id))
+        else setNotifications((prev) => mergeById(prev, [payload.new as NotificationItem]).sort((a,b) => b.created_at.localeCompare(a.created_at)))
+      })
+      .subscribe()
+    return () => { active = false; supabase.removeChannel(channel) }
+  }, [user?.id, loadNotifications])
+
+  const markNotificationRead = async (id: string) => {
+    if (!supabase) return
+    const readAt = new Date().toISOString()
+    setNotifications((prev) => prev.map((item) => item.id === id ? { ...item, read_at: readAt } : item))
+    const { error } = await supabase.from('notifications').update({ read_at: readAt }).eq('id', id)
+    if (error) setAuthError('Could not update notification status.')
+  }
+
+  const toggleBlockUser = async (targetId: string) => {
+    if (!supabase || !user || user.is_anonymous || !targetId || busy) return
+    const currentlyBlocked = blockedUsers.includes(targetId)
+    setBusy('block:' + targetId)
+    const { error } = await supabase.rpc(currentlyBlocked ? 'unblock_user' : 'block_user', { p_user_id: targetId })
+    if (error) setAuthError(error.message || 'Could not update block settings.')
+    else {
+      setBlockedUsers((prev) => currentlyBlocked ? prev.filter((id) => id !== targetId) : [...prev, targetId])
+      if (!currentlyBlocked && otherId === targetId) { setConversation(null); setPrivateMessages([]); setActiveView('inbox') }
+      await loadSocial(user)
+    }
+    setBusy('')
+  }
+
+  useEffect(() => {
+    if (!room || !user || !supabase) { setOnlineRoomUsers([]); return }
+    let active = true
+    const channel = supabase.channel(`room:${room}:presence`, {
+      config: { private: true, presence: { key: user.id } },
+    })
+    const updatePresence = () => {
+      const state = channel.presenceState<{ user_id: string }>()
+      if (active) setOnlineRoomUsers(Array.from(new Set(Object.values(state).flat().map((entry) => entry.user_id))))
+    }
+    channel.on('presence', { event: 'sync' }, updatePresence)
+      .subscribe(async (status) => {
+        if (status === 'SUBSCRIBED') {
+          await channel.track({ user_id: user.id, display_name: user.is_anonymous ? guestName : displayName, online_at: new Date().toISOString() })
+          updatePresence()
+        }
+      })
+    return () => { active = false; void channel.untrack(); void supabase.removeChannel(channel); setOnlineRoomUsers([]) }
+  }, [room, user?.id, guestName, displayName])
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search); const requestedRoom = (params.get('room') || '').toUpperCase()
     const savedGuestName = localStorage.getItem('bubble_guest_display_name') || ''
@@ -221,7 +287,7 @@ export default function Page() {
     if (!room || !supabase) return
     let active = true
     setRoomLoading(true); setRoomError(''); setRoomMessages([]); setRoomReactions([])
-    Promise.all([supabase.from('chat_messages').select('id,room_id,sender_name,body,reaction,created_at').eq('room_id', room).order('created_at'), supabase.from('room_memberships').select('user_id,display_name').eq('room_id', room)]).then(async ([messages, members]) => { if (!active) return; if (messages.error) setRoomError('Could not load room messages.'); else { const rows=(messages.data || []) as RoomMessage[]; setRoomMessages(rows); if(rows.length){const {data:reactions}=await supabase.from('chat_message_reactions').select('id,message_id,user_id,emoji').in('message_id',rows.map((m)=>m.id));if(active)setRoomReactions((reactions||[]) as MessageReaction[])} } setRoomMembers((members.data || []) as RoomMember[]); setRoomLoading(false) })
+    Promise.all([supabase.from('chat_messages').select('id,room_id,sender_name,body,parent_message_id,reaction,created_at').eq('room_id', room).order('created_at'), supabase.from('room_memberships').select('user_id,display_name').eq('room_id', room)]).then(async ([messages, members]) => { if (!active) return; if (messages.error) setRoomError('Could not load room messages.'); else { const rows=(messages.data || []) as RoomMessage[]; setRoomMessages(rows); if(rows.length){const {data:reactions}=await supabase.from('chat_message_reactions').select('id,message_id,user_id,emoji').in('message_id',rows.map((m)=>m.id));if(active)setRoomReactions((reactions||[]) as MessageReaction[])} } setRoomMembers((members.data || []) as RoomMember[]); setRoomLoading(false) })
     const channel = supabase.channel(`room:${room}`).on('postgres_changes', { event: '*', schema: 'public', table: 'chat_messages', filter: `room_id=eq.${room}` }, (payload) => setRoomMessages((prev) => payload.eventType === 'DELETE' ? prev.filter((m) => m.id !== (payload.old as RoomMessage).id) : mergeById(prev, [payload.new as RoomMessage]))).on('postgres_changes',{event:'*',schema:'public',table:'chat_message_reactions'},(payload)=>setRoomReactions((prev)=>payload.eventType==='DELETE'?prev.filter((r)=>r.id!==(payload.old as MessageReaction).id):mergeById(prev,[payload.new as MessageReaction]))).on('postgres_changes',{event:'*',schema:'public',table:'room_memberships',filter:`room_id=eq.${room}`},()=>{supabase.from('room_memberships').select('user_id,display_name').eq('room_id',room).then(({data})=>setRoomMembers((data||[]) as RoomMember[]))}).subscribe()
     roomChannel.current = channel
     return () => { active = false; supabase.removeChannel(channel); roomChannel.current = null }
