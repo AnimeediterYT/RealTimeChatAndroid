@@ -1,12 +1,16 @@
 create extension if not exists pgtap with schema extensions;
 
 begin;
-select plan(22);
+select plan(28);
 
 select has_table('public','user_blocks','block list table exists');
 select has_table('public','notifications','in-app notifications table exists');
 select has_table('public','room_channels','channel table exists');
 select has_table('public','room_member_roles','room roles table exists');
+select has_table('public','chat_message_attachments','room attachment metadata table exists');
+select has_function('public','block_user','uuid','block RPC exists');
+select has_function('public','create_room_channel','text, text, text','channel creation RPC exists');
+select has_trigger('public','friend_requests','friend_requests_notify_activity','friend request notifications are generated');
 select has_column('public','chat_messages','parent_message_id','room messages support thread replies');
 select has_column('public','chat_messages','channel_id','room messages are assigned to channels');
 select has_trigger('public','chat_messages','chat_messages_set_sender','sender identity trigger is attached');
@@ -35,6 +39,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated","is_anonymous":true}',true);
 select is(public.create_chat_room('TST001','Guest A'),'TST001','authenticated guest creates a room');
+select is((public.create_room_channel('TST001','announcements','text')).slug,'announcements','room owner can create a text channel');
 insert into public.chat_messages(room_id,sender_name,body) values('TST001','Forged name','hello from A');
 select ok((select sender_id='10000000-0000-4000-8000-000000000001'
   and sender_name='Guest A' and channel_id is not null
@@ -53,6 +58,15 @@ select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003'
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000003","role":"authenticated","is_anonymous":true}',true);
 select is((select count(*)::int from public.chat_messages where room_id='TST001'),0,
   'non-member cannot read room history');
+
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated","is_anonymous":true}',true);
+select is(public.create_chat_room('TST002','Guest A'),'TST002','owner can create a second test room');
+select throws_ok(
+  $insert into public.chat_messages(room_id,sender_name,body,parent_message_id)
+    select 'TST002','Forged','cross-room reply',id from public.chat_messages where room_id='TST001' limit 1$,
+  'P0001',null,'cross-room thread replies are rejected'
+);
 
 select * from finish();
 rollback;
