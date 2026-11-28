@@ -1,7 +1,7 @@
 create extension if not exists pgtap with schema extensions;
 
 begin;
-select plan(46);
+select plan(47);
 
 select has_table('public','user_blocks','block list table exists');
 select has_table('public','notifications','in-app notifications table exists');
@@ -74,6 +74,16 @@ select is((select count(*)::int from public.chat_messages where room_id='TST001'
   'room member can read room history');
 select is((select count(*)::int from public.notifications where user_id='10000000-0000-4000-8000-000000000002'),1,
   'room message creates a notification for another member');
+insert into public.notification_preferences(user_id,room_messages)
+values('10000000-0000-4000-8000-000000000002',false)
+on conflict(user_id) do update set room_messages=false;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated","is_anonymous":true}',true);
+insert into public.chat_messages(room_id,sender_name,body) values('TST001','Forged name','second room message');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated","is_anonymous":true}',true);
+select is((select count(*)::int from public.notifications where user_id='10000000-0000-4000-8000-000000000002'),1,
+  'disabled room message notifications are respected');
 
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000003","role":"authenticated","is_anonymous":true}',true);
@@ -124,7 +134,7 @@ select ok(private.is_conversation_member('10000000-0000-4000-8000-000000000006')
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated","is_anonymous":true}',true);
 insert into public.chat_messages(room_id,sender_name,body)
-select 'TST001','Forged', 'burst ' || n from generate_series(1,7) n;
+select 'TST001','Forged', 'burst ' || n from generate_series(1,6) n;
 select throws_ok(
   'insert into public.chat_messages(room_id,sender_name,body) values(''TST001'',''Forged'',''too many'')',
   'P0001',null,'room message burst limit rejects the ninth message in ten seconds'
