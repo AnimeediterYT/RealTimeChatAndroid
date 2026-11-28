@@ -278,13 +278,13 @@ begin
     raise exception 'Messages must contain 1 to 2000 characters';
   end if;
   perform pg_advisory_xact_lock(hashtextextended(v_user::text, 0));
-  if tg_table_name = 'chat_messages' then
-    select count(*) into v_count from public.chat_messages
-    where sender_id = v_user and created_at > now() - interval '10 seconds';
-  else
-    select count(*) into v_count from public.private_messages
-    where sender_id = v_user and created_at > now() - interval '10 seconds';
-  end if;
+  select count(*) into v_count from (
+    select id from public.chat_messages
+    where sender_id=v_user and created_at>now()-interval '10 seconds'
+    union all
+    select id from public.private_messages
+    where sender_id=v_user and created_at>now()-interval '10 seconds'
+  ) recent_messages;
   if v_count >= 8 then raise exception 'You are sending messages too quickly. Try again shortly.'; end if;
   return new;
 end;
