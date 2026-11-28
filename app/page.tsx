@@ -333,6 +333,7 @@ export default function Page() {
         </div>
       </aside>
 
+      {mobileSidebarOpen&&<button type="button" className="mobile-drawer-backdrop" aria-label="Close navigation menu" onClick={()=>setMobileSidebarOpen(false)}/>}
       <section className="workspace-main">
         <header className="workspace-header">
           <div className="header-title">
