@@ -252,6 +252,7 @@ export default function Page() {
         display_name:(user.is_anonymous?guestName:displayName).trim().slice(0,80)||'Member',
         last_seen:lastSeen
       },{onConflict:'room_id,user_id'})
+      await supabase.rpc('prune_room_presence',{p_room_id:room})
       const cutoff = new Date(Date.now()-90_000).toISOString()
       const { data } = await supabase.from('room_presence')
         .select('user_id').eq('room_id',room).gt('last_seen',cutoff)
