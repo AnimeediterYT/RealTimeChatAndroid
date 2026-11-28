@@ -604,3 +604,8 @@ html,body{background:#0d1020;color:#e8eaf4}
     -webkit-tap-highlight-color:transparent;
   }
 }
+
+.saved-room-list{display:flex;flex-direction:column;gap:3px;margin:0 0 8px}
+.saved-room-list .sidebar-link{min-height:34px}
+.saved-room-list .sidebar-link .channel-topic-hint{font-size:9px}
+@media(max-width:700px){.saved-room-list .sidebar-link{min-height:42px}}
