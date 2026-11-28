@@ -245,21 +245,30 @@ export default function Page() {
   useEffect(() => {
     if (!room || !user || !supabase) { setOnlineRoomUsers([]); return }
     let active = true
-    const channel = supabase.channel(`room:${room}:presence`, {
-      config: { private: true, presence: { key: user.id } },
-    })
-    const updatePresence = () => {
-      const state = channel.presenceState<{ user_id: string }>()
-      if (active) setOnlineRoomUsers(Array.from(new Set(Object.values(state).flat().map((entry) => entry.user_id))))
+    const refreshPresence = async () => {
+      const lastSeen = new Date().toISOString()
+      await supabase.from('room_presence').upsert({
+        room_id:room,user_id:user.id,
+        display_name:(user.is_anonymous?guestName:displayName).trim().slice(0,80)||'Member',
+        last_seen:lastSeen
+      },{onConflict:'room_id,user_id'})
+      const cutoff = new Date(Date.now()-90_000).toISOString()
+      const { data } = await supabase.from('room_presence')
+        .select('user_id').eq('room_id',room).gt('last_seen',cutoff)
+      if (active) setOnlineRoomUsers(Array.from(new Set((data||[]).map((entry)=>entry.user_id))))
     }
-    channel.on('presence', { event: 'sync' }, updatePresence)
-      .subscribe(async (status) => {
-        if (status === 'SUBSCRIBED') {
-          await channel.track({ user_id: user.id, display_name: user.is_anonymous ? guestName : displayName, online_at: new Date().toISOString() })
-          updatePresence()
-        }
-      })
-    return () => { active = false; void channel.untrack(); void supabase.removeChannel(channel); setOnlineRoomUsers([]) }
+    void refreshPresence()
+    const heartbeat = window.setInterval(()=>void refreshPresence(),30_000)
+    const channel = supabase.channel(`room-presence:${room}`)
+      .on('postgres_changes',{event:'*',schema:'public',table:'room_presence',filter:`room_id=eq.${room}`},()=>void refreshPresence())
+      .subscribe()
+    return () => {
+      active = false
+      window.clearInterval(heartbeat)
+      void supabase.removeChannel(channel)
+      void supabase.from('room_presence').delete().eq('room_id',room).eq('user_id',user.id)
+      setOnlineRoomUsers([])
+    }
   }, [room, user?.id, guestName, displayName])
 
   useEffect(() => {
