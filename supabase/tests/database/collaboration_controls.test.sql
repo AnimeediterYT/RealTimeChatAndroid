@@ -1,7 +1,7 @@
 create extension if not exists pgtap with schema extensions;
 
 begin;
-select plan(44);
+select plan(46);
 
 select has_table('public','user_blocks','block list table exists');
 select has_table('public','notifications','in-app notifications table exists');
@@ -42,6 +42,8 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated","is_anonymous":true}',true);
 select is(public.create_chat_room('TST001','Guest A'),'TST001','authenticated guest creates a room');
+insert into public.room_presence(room_id,user_id,display_name,last_seen)
+values('TST001','10000000-0000-4000-8000-000000000001','Guest A',now());
 select is((public.create_room_channel('TST001','announcements','text')).slug,'announcements','room owner can create a text channel');
 select throws_ok('select public.set_room_member_role(''TST001'',''10000000-0000-4000-8000-000000000001'',''member'')',
   'P0001',null,'room owner cannot demote their own owner role');
@@ -49,6 +51,8 @@ select throws_ok('select public.set_room_member_role(''TST001'',''10000000-0000-
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated","is_anonymous":true}',true);
 select is(public.join_chat_room('TST001','Guest B'),'TST001','second guest joins room');
+select is((select count(*)::int from public.room_presence where room_id='TST001' and last_seen>now()-interval '90 seconds'),1,
+  'room member can see online presence');
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated","is_anonymous":true}',true);
 select lives_ok('select public.set_room_member_role(''TST001'',''10000000-0000-4000-8000-000000000002'',''moderator'')','room owner can promote a member to moderator');
@@ -75,6 +79,8 @@ select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003'
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000003","role":"authenticated","is_anonymous":true}',true);
 select is((select count(*)::int from public.chat_messages where room_id='TST001'),0,
   'non-member cannot read room history');
+select is((select count(*)::int from public.room_presence where room_id='TST001'),0,
+  'non-member cannot see room presence');
 
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated","is_anonymous":true}',true);
