@@ -102,6 +102,7 @@ export default function Page() {
     if (!supabase || !user || savedRooms.length === 0) { setRoomUnreadCounts({}); return }
     let cancelled = false
     const channels: RealtimeChannel[] = []
+    const subscribedRooms = new Set<string>()
     const activeCode = roomOpen && activeView === 'chat' ? room : ''
     const loadUnread = async () => {
       const { data: states, error } = await supabase.from('room_read_states')
@@ -125,6 +126,8 @@ export default function Page() {
           .eq('room_id',code).gt('created_at',readMap[code])
         if(cancelled||countError)return
         setRoomUnreadCounts((previous)=>({...previous,[code]:count||0}))
+        if(subscribedRooms.has(code))return
+        subscribedRooms.add(code)
         const channel=supabase.channel(`room-unread:${user.id}:${code}`)
           .on('postgres_changes',{event:'INSERT',schema:'public',table:'chat_messages',filter:`room_id=eq.${code}`},()=>{
             if(activeCode===code)return
