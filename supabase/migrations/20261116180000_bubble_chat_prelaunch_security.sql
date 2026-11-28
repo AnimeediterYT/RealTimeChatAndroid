@@ -252,7 +252,7 @@ declare
   v_is_anonymous boolean := coalesce(((select auth.jwt()) ->> 'is_anonymous')::boolean, false);
 begin
   if v_user is null then raise exception 'Authentication required'; end if;
-  if v_code !~ '^[A-Z0-9]{6}$' then raise exception 'Room code must be six characters'; end if;
+  if char_length(v_code) <> 6 or v_code !~ '^[A-Z0-9]{6}' then raise exception 'Room code must be six characters'; end if;
 
   if v_is_anonymous then
     v_name := left(btrim(coalesce(p_display_name, '')), 24);
@@ -283,7 +283,7 @@ declare
   v_is_anonymous boolean := coalesce(((select auth.jwt()) ->> 'is_anonymous')::boolean, false);
 begin
   if v_user is null then raise exception 'Authentication required'; end if;
-  if v_code !~ '^[A-Z0-9]{6}$' then raise exception 'Room code must be six characters'; end if;
+  if char_length(v_code) <> 6 or v_code !~ '^[A-Z0-9]{6}' then raise exception 'Room code must be six characters'; end if;
   if not exists (select 1 from public.chat_rooms r where r.room_id = v_code) then
     raise exception 'Room not found';
   end if;
