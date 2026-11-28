@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createClient, type RealtimeChannel, type User } from '@supabase/supabase-js'
 import { Bell, Check, CircleUserRound, ChevronDown, ChevronRight, Compass, Copy, Crown, Hash, Home, ImagePlus, LayoutDashboard, Menu, MessageCircle, Palette, Plus, Search, Send, Server, Settings, ShieldCheck, ShoppingBag, Sparkles, Store, UserPlus, Users, X } from 'lucide-react'
 
@@ -247,10 +247,33 @@ export default function Page() {
     else {const payload:Record<string,string>={message_id:messageId,user_id:user.id,emoji};if(kind==='private'&&conversation)payload.conversation_id=conversation.id;const {error}=await supabase.from(table).insert(payload);if(error)setAuthError('Could not add reaction. Please retry.')}
   }
   const appendEmoji = (kind:'room'|'private',emoji:string) => {if(kind==='room')setRoomText((v)=>v+emoji);else setPrivateText((v)=>v+emoji);setEmojiPicker(null)}
-  const renderRoomBody = (body: string) => {
+  const renderRoomBody = (body: string): ReactNode[] => {
     const names = roomMembers.map((member) => member.display_name).filter(Boolean).sort((a, b) => b.length - a.length)
-    if (!names.length) return body
-    const escaped = names.map((name) => name.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\  const renderReactions = (messageId:string,kind:'room'|'private') => {'))
+    const lowerBody = body.toLowerCase()
+    const parts: ReactNode[] = []
+    let cursor = 0
+    let key = 0
+    while (cursor < body.length) {
+      let bestIndex = -1
+      let bestName = ''
+      for (const name of names) {
+        const index = lowerBody.indexOf('@' + name.toLowerCase(), cursor)
+        if (index < 0) continue
+        const before = body[index - 1]
+        const after = body[index + name.length + 1]
+        if ((before && !/\s/.test(before)) || (after && /[\p{L}\p{N}_]/u.test(after))) continue
+        if (bestIndex < 0 || index < bestIndex || (index === bestIndex && name.length > bestName.length)) { bestIndex = index; bestName = name }
+      }
+      if (bestIndex < 0) break
+      if (bestIndex > cursor) parts.push(body.slice(cursor, bestIndex))
+      const token = body.slice(bestIndex, bestIndex + bestName.length + 1)
+      parts.push(<span className="message-mention" key={key++}>{token}</span>)
+      cursor = bestIndex + token.length
+    }
+    if (cursor < body.length) parts.push(body.slice(cursor))
+    return parts
+  }
+  const renderReactions = (messageId:string,kind:'room'|'private') => {'))
     const matcher = new RegExp(`(@(?:${escaped.join('|')}))(?=$|\\s|[.,!?])`, 'gi')
     return body.split(matcher).map((part, index) =>
       part.startsWith('@') && names.some((name) => ('@' + name).toLowerCase() === part.toLowerCase())
