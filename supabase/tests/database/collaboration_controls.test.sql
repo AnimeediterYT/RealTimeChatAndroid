@@ -157,7 +157,7 @@ select ok(private.is_conversation_member('10000000-0000-4000-8000-000000000006')
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated","is_anonymous":true}',true);
 insert into public.chat_messages(room_id,sender_name,body)
-select 'TST001','Forged', 'burst ' || n from generate_series(1,5) n;
+select 'TST001','Forged', 'burst ' || n from generate_series(1,6) n;
 select throws_ok(
   'insert into public.chat_messages(room_id,sender_name,body) values(''TST001'',''Forged'',''too many'')',
   'P0001',null,'room message burst limit rejects the ninth message in ten seconds'
