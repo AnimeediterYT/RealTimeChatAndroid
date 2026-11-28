@@ -169,6 +169,28 @@ for update to authenticated using (user_id = (select auth.uid()))
 with check (user_id = (select auth.uid()));
 revoke insert, delete on public.notifications from anon, authenticated;
 
+create table if not exists public.notification_preferences (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  room_messages boolean not null default true,
+  private_messages boolean not null default true,
+  friend_requests boolean not null default true,
+  mentions boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+alter table public.notification_preferences enable row level security;
+revoke all on public.notification_preferences from anon, authenticated;
+grant select, insert, update on public.notification_preferences to authenticated;
+drop policy if exists notification_preferences_select_own on public.notification_preferences;
+create policy notification_preferences_select_own on public.notification_preferences
+for select to authenticated using (user_id=(select auth.uid()));
+drop policy if exists notification_preferences_insert_own on public.notification_preferences;
+create policy notification_preferences_insert_own on public.notification_preferences
+for insert to authenticated with check (user_id=(select auth.uid()));
+drop policy if exists notification_preferences_update_own on public.notification_preferences;
+create policy notification_preferences_update_own on public.notification_preferences
+for update to authenticated using (user_id=(select auth.uid()))
+with check (user_id=(select auth.uid()));
+
 create or replace function private.notify_chat_activity()
 returns trigger
 language plpgsql security definer set search_path = ''
@@ -178,15 +200,22 @@ begin
     insert into public.notifications(user_id, actor_id, kind, title, body, href)
     select rm.user_id, new.sender_id,
       case when position('@' || coalesce((select p.username from public.profiles p where p.id=rm.user_id), '') in new.body) > 0
+             or position('@' || rm.display_name in new.body) > 0
         then 'mention' else 'room_message' end,
       case when position('@' || coalesce((select p.username from public.profiles p where p.id=rm.user_id), '') in new.body) > 0
+             or position('@' || rm.display_name in new.body) > 0
         then 'You were mentioned' else 'New room message' end,
       left(new.sender_name || ': ' || new.body, 180),
       '/?room=' || new.room_id
     from public.room_memberships rm
     where rm.room_id = new.room_id
       and rm.user_id <> new.sender_id
-      and not private.users_blocked(new.sender_id, rm.user_id);
+      and not private.users_blocked(new.sender_id, rm.user_id)
+      and coalesce((select case
+        when position('@' || coalesce((select p.username from public.profiles p where p.id=rm.user_id), '') in new.body) > 0
+          or position('@' || rm.display_name in new.body) > 0 then np.mentions
+        else np.room_messages end
+        from public.notification_preferences np where np.user_id=rm.user_id),true);
   elsif tg_table_name = 'private_messages' then
     insert into public.notifications(user_id, actor_id, kind, title, body, href)
     select m.user_id, new.sender_id, 'private_message', 'New private message',
@@ -194,7 +223,8 @@ begin
     from public.private_conversation_members m
     where m.conversation_id = new.conversation_id
       and m.user_id <> new.sender_id
-      and not private.users_blocked(new.sender_id, m.user_id);
+      and not private.users_blocked(new.sender_id, m.user_id)
+      and coalesce((select np.private_messages from public.notification_preferences np where np.user_id=m.user_id),true);
   end if;
   return new;
 end;
