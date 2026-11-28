@@ -681,3 +681,13 @@ html,body{background:#0d1020;color:#e8eaf4}
   color:#c8beff;
   font-weight:650;
 }
+
+@media(max-width:700px){
+  .workspace-sidebar.mobile-sidebar-open{
+    left:0;
+    width:min(300px,calc(100vw - 24px));
+  }
+  .mobile-drawer-backdrop{
+    inset:56px 0 calc(64px + env(safe-area-inset-bottom,0px)) 0;
+  }
+}
