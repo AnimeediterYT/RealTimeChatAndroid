@@ -79,3 +79,31 @@ jobs:
         run: supabase db reset
       - name: Run database security and collaboration tests
         run: supabase test db
+  upgrade-dependencies:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[upgrade-next]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.3.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Upgrade Next.js security patch
+        run: pnpm add next@16.4.6 --save-exact
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: pnpm audit --prod
+      - name: Commit verified dependency update
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add package.json pnpm-lock.yaml
+          git commit -m 'chore(deps): upgrade Next.js to 16.4.6'
+          git push origin HEAD:${GITHUB_REF_NAME}
