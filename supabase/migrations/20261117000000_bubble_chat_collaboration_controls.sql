@@ -393,29 +393,41 @@ for delete to authenticated using (
   and (storage.foldername(name))[2] = (select auth.uid())::text
 );
 
--- Realtime presence is private and room membership is checked at subscription.
-drop policy if exists bubble_room_presence_read on realtime.messages;
-create policy bubble_room_presence_read on realtime.messages
-for select to authenticated using (
-  extension = 'presence'
-  and split_part((select realtime.topic()), ':', 1) = 'room'
-  and exists (
-    select 1 from public.room_memberships rm
-    where rm.room_id = split_part((select realtime.topic()), ':', 2)
-      and rm.user_id = (select auth.uid())
-  )
+-- Room presence uses authenticated, room-scoped rows with short-lived heartbeats.
+-- This avoids granting clients access to the Realtime system schema.
+create table if not exists public.room_presence (
+  room_id text not null references public.chat_rooms(room_id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  display_name text not null,
+  last_seen timestamptz not null default now(),
+  primary key(room_id,user_id),
+  constraint room_presence_display_name_length check (char_length(btrim(display_name)) between 1 and 80)
 );
-drop policy if exists bubble_room_presence_write on realtime.messages;
-create policy bubble_room_presence_write on realtime.messages
+create index if not exists room_presence_recent_idx on public.room_presence(room_id,last_seen desc);
+alter table public.room_presence enable row level security;
+revoke all on public.room_presence from anon, authenticated;
+grant select,insert,update,delete on public.room_presence to authenticated;
+drop policy if exists room_presence_select_member on public.room_presence;
+create policy room_presence_select_member on public.room_presence
+for select to authenticated using (private.is_room_member(room_id));
+drop policy if exists room_presence_insert_self on public.room_presence;
+create policy room_presence_insert_self on public.room_presence
 for insert to authenticated with check (
-  extension = 'presence'
-  and split_part((select realtime.topic()), ':', 1) = 'room'
-  and exists (
-    select 1 from public.room_memberships rm
-    where rm.room_id = split_part((select realtime.topic()), ':', 2)
-      and rm.user_id = (select auth.uid())
-  )
+  user_id=(select auth.uid())
+  and exists(select 1 from public.room_memberships rm where rm.room_id=room_presence.room_id and rm.user_id=(select auth.uid()))
 );
+drop policy if exists room_presence_update_self on public.room_presence;
+create policy room_presence_update_self on public.room_presence
+for update to authenticated using (
+  user_id=(select auth.uid())
+  and exists(select 1 from public.room_memberships rm where rm.room_id=room_presence.room_id and rm.user_id=(select auth.uid()))
+) with check (
+  user_id=(select auth.uid())
+  and exists(select 1 from public.room_memberships rm where rm.room_id=room_presence.room_id and rm.user_id=(select auth.uid()))
+);
+drop policy if exists room_presence_delete_self on public.room_presence;
+create policy room_presence_delete_self on public.room_presence
+for delete to authenticated using (user_id=(select auth.uid()));
 
 -- Room channels and a small fixed role model. The existing UI continues to use
 -- the default #general channel until channel management controls are enabled.
@@ -636,5 +648,8 @@ begin
   end if;
   if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='chat_message_attachments') then
     alter publication supabase_realtime add table public.chat_message_attachments;
+  end if;
+  if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='room_presence') then
+    alter publication supabase_realtime add table public.room_presence;
   end if;
 end $$;
