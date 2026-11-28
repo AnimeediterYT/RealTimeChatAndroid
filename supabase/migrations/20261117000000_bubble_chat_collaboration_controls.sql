@@ -534,6 +534,7 @@ from public.chat_rooms r
 on conflict(room_id,slug) do nothing;
 insert into public.room_member_roles(room_id,user_id,role,assigned_by)
 select r.room_id,r.created_by,'owner',r.created_by from public.chat_rooms r
+where r.created_by is not null
 on conflict(room_id,user_id) do nothing;
 
 alter table public.chat_messages
@@ -632,6 +633,7 @@ declare
   v_user uuid := (select auth.uid());
   v_code text := upper(p_room_id);
   v_name text;
+  v_creator uuid;
   v_is_anonymous boolean := coalesce(((select auth.jwt()) ->> 'is_anonymous')::boolean,false);
 begin
   if v_user is null then raise exception 'Authentication required'; end if;
@@ -639,6 +641,9 @@ begin
   if not exists(select 1 from public.chat_rooms r where r.room_id=v_code) then
     raise exception 'Room not found';
   end if;
+  -- The first authenticated member to rejoin a legacy room claims its owner role.
+  update public.chat_rooms set created_by=v_user where room_id=v_code and created_by is null;
+  select created_by into v_creator from public.chat_rooms where room_id=v_code;
   if v_is_anonymous then v_name:=left(btrim(coalesce(p_display_name,'')),24);
   else
     select left(btrim(coalesce(p.display_name,'Member')),24) into v_name
@@ -650,13 +655,13 @@ begin
   values(v_code,v_user,v_name)
   on conflict(room_id,user_id) do update set display_name=excluded.display_name;
   insert into public.room_member_roles(room_id,user_id,role,assigned_by)
-  values(v_code,v_user,'member',v_user) on conflict(room_id,user_id) do nothing;
+  values(v_code,v_user,case when v_creator=v_user then 'owner' else 'member' end,v_user)
+  on conflict(room_id,user_id) do nothing;
   insert into public.room_channels(room_id,name,slug,channel_type,position,created_by)
   values(v_code,'general','general','text',0,null) on conflict(room_id,slug) do nothing;
   return v_code;
 end;
 $$;
-
 revoke all on function public.create_chat_room(text,text), public.join_chat_room(text,text) from public, anon;
 grant execute on function public.create_chat_room(text,text), public.join_chat_room(text,text) to authenticated;
 
