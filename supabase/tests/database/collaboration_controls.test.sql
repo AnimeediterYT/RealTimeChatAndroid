@@ -1,7 +1,7 @@
 create extension if not exists pgtap with schema extensions;
 
 begin;
-select plan(49);
+select plan(51);
 
 select has_table('public','user_blocks','block list table exists');
 select has_table('public','notifications','in-app notifications table exists');
@@ -104,6 +104,16 @@ select throws_ok(
   'P0001',null,'cross-room thread replies are rejected'
 );
 
+
+-- A legacy room with no known creator can be claimed by its first valid joiner.
+reset role;
+insert into public.chat_rooms(room_id,created_by) values('OLD001',null);
+set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated","is_anonymous":true}',true);
+select is(public.join_chat_room('OLD001','Guest A'),'OLD001','legacy room can be rejoined by invite code');
+select is((select role from public.room_member_roles where room_id='OLD001' and user_id='10000000-0000-4000-8000-000000000001'),
+  'owner','first member claims owner role for a legacy room');
 
 -- Registered identities exercise blocking against an existing friendship and DM.
 reset role;
