@@ -431,7 +431,7 @@ for delete to authenticated using (user_id=(select auth.uid()));
 
 create or replace function public.prune_room_presence(p_room_id text)
 returns void language plpgsql security definer set search_path = ''
-as $
+as $$
 begin
   if (select auth.uid()) is null or not exists (
     select 1 from public.room_memberships rm
@@ -440,7 +440,7 @@ begin
   delete from public.room_presence
   where room_id=p_room_id and last_seen < now()-interval '2 minutes';
 end;
-$;
+$$;
 revoke all on function public.prune_room_presence(text) from public, anon;
 grant execute on function public.prune_room_presence(text) to authenticated;
 
