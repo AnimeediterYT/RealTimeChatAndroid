@@ -59,7 +59,7 @@ where sender_name is null or btrim(sender_name)='';
 update public.chat_messages set room_id=upper(room_id)
 where room_id ~* '^[A-Z0-9]{6}' and char_length(room_id)=6 and room_id <> upper(room_id);
 insert into public.chat_rooms(room_id,created_by)
-select distinct upper(m.room_id),null
+select distinct upper(m.room_id),null::uuid
 from public.chat_messages m
 where upper(m.room_id) ~ '^[A-Z0-9]{6}' and char_length(upper(m.room_id))=6
 on conflict(room_id) do nothing;
