@@ -487,7 +487,7 @@ create table if not exists public.room_channels (
   created_at timestamptz not null default now(),
   unique(room_id, slug),
   constraint room_channels_name_length check (char_length(btrim(name)) between 1 and 40),
-  constraint room_channels_slug_format check (slug ~ '^[a-z0-9-]{1,40}$')
+  constraint room_channels_slug_format check (slug ~ '^[a-z0-9-]{1,40}' and char_length(slug) between 1 and 40)
 );
 create index if not exists room_channels_room_position_idx on public.room_channels(room_id, position);
 alter table public.room_channels enable row level security;
@@ -608,7 +608,7 @@ declare
   v_is_anonymous boolean := coalesce(((select auth.jwt()) ->> 'is_anonymous')::boolean,false);
 begin
   if v_user is null then raise exception 'Authentication required'; end if;
-  if v_code !~ '^[A-Z0-9]{6}$' then raise exception 'Room code must be six characters'; end if;
+  if char_length(v_code) <> 6 or v_code !~ '^[A-Z0-9]{6}' then raise exception 'Room code must be six characters'; end if;
   if v_is_anonymous then v_name:=left(btrim(coalesce(p_display_name,'')),24);
   else
     select left(btrim(coalesce(p.display_name,'Member')),24) into v_name
@@ -637,7 +637,7 @@ declare
   v_is_anonymous boolean := coalesce(((select auth.jwt()) ->> 'is_anonymous')::boolean,false);
 begin
   if v_user is null then raise exception 'Authentication required'; end if;
-  if v_code !~ '^[A-Z0-9]{6}$' then raise exception 'Room code must be six characters'; end if;
+  if char_length(v_code) <> 6 or v_code !~ '^[A-Z0-9]{6}' then raise exception 'Room code must be six characters'; end if;
   if not exists(select 1 from public.chat_rooms r where r.room_id=v_code) then
     raise exception 'Room not found';
   end if;
