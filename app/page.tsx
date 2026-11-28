@@ -117,7 +117,7 @@ export default function Page() {
         else {
           const { error } = await supabase.rpc('join_chat_room', { p_room_id: requestedRoom, p_display_name: currentUser.is_anonymous ? savedGuestName.trim() : null })
           if (error) setRoomError('Could not join this room. Check the code and try again.')
-          else { setRoom(requestedRoom); setRoomOpen(true) }
+          else { setRoom(requestedRoom); setRoomOpen(true); rememberRoom(requestedRoom) }
         }
       }
     })
@@ -298,7 +298,9 @@ export default function Page() {
     if (!supabase || roomLoading) return
     setRoomLoading(true); setRoomError('')
     const { data: sessionData } = await supabase.auth.getSession()
-    const { error } = await supabase.rpc('join_chat_room', { p_room_id: code, p_display_name: sessionData.session?.user.is_anonymous ? guestName.trim() : null })
+    const guestDisplayName = guestName.trim() || localStorage.getItem('bubble_guest_display_name') || ''
+    if (sessionData.session?.user.is_anonymous && !guestDisplayName) { setRoomError('Set a guest name before reopening this room.'); setRoomLoading(false); return }
+    const { error } = await supabase.rpc('join_chat_room', { p_room_id: code, p_display_name: sessionData.session?.user.is_anonymous ? guestDisplayName : null })
     if (error) setRoomError('Could not reopen this room. Check your session and try again.')
     else {
       setRoom(code); setRoomInput(code); setRoomOpen(true); setActiveView('chat'); setMobileSidebarOpen(false)
@@ -493,7 +495,7 @@ export default function Page() {
           <div className="auth-heading"><p className="eyebrow">GUEST ACCESS</p><h2>Continue as a guest.</h2><p>Choose a temporary name to enter a room. No account or email is required.</p></div>
           <label className="form-label">Guest display name<input required maxLength={24} value={guestName} onChange={(e)=>setGuestName(e.target.value.slice(0,24))} placeholder="Name shown in rooms" className="form-input"/></label>
           {authError&&<p className="auth-error" role="alert">{authError}</p>}
-          <button type="button" disabled={busy==='guest'||busy==='auth'} onClick={async()=>{const name=guestName.trim();if(!name){setAuthError('Choose a guest display name first.');return}setBusy('guest');localStorage.setItem('bubble_guest_display_name',name);const {data,error}=await supabase.auth.signInAnonymously();if(error)setAuthError('Guest access is disabled in Supabase. Enable Authentication → Providers → Anonymous Sign-Ins, then retry.');else{setUser(data.user);const requestedRoom=(new URLSearchParams(window.location.search).get('room')||'').toUpperCase();if(requestedRoom){const {error:joinError}=await supabase.rpc('join_chat_room',{p_room_id:requestedRoom,p_display_name:name});if(joinError)setRoomError('Could not join this room. Check the code and try again.');else{setRoom(requestedRoom);setRoomOpen(true)}}}setBusy('')}} className="discord-primary full-width">{busy==='guest'?'Connecting…':'Start guest session'}</button>
+          <button type="button" disabled={busy==='guest'||busy==='auth'} onClick={async()=>{const name=guestName.trim();if(!name){setAuthError('Choose a guest display name first.');return}setBusy('guest');localStorage.setItem('bubble_guest_display_name',name);const {data,error}=await supabase.auth.signInAnonymously();if(error)setAuthError('Guest access is disabled in Supabase. Enable Authentication → Providers → Anonymous Sign-Ins, then retry.');else{setUser(data.user);const requestedRoom=(new URLSearchParams(window.location.search).get('room')||'').toUpperCase();if(requestedRoom){const {error:joinError}=await supabase.rpc('join_chat_room',{p_room_id:requestedRoom,p_display_name:name});if(joinError)setRoomError('Could not join this room. Check the code and try again.');else{setRoom(requestedRoom);setRoomOpen(true);rememberRoom(requestedRoom)}}}setBusy('')}} className="discord-primary full-width">{busy==='guest'?'Connecting…':'Start guest session'}</button>
           <button type="button" onClick={()=>{setGuestMode(false);setAuthError('')}} className="auth-switch">Back to account sign up</button>
         </> : <>
           <div className="auth-heading"><p className="eyebrow">{authMode==='sign-up'?'CREATE AN ACCOUNT':'WELCOME BACK'}</p><h2>{authMode==='sign-up'?'Make your space.':'Sign in to Bubble Chat'}</h2><p>Use your email to continue.</p></div>
