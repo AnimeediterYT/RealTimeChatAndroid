@@ -360,7 +360,6 @@ for delete to authenticated using (
 );
 
 -- Realtime presence is private and room membership is checked at subscription.
-alter table realtime.messages enable row level security;
 drop policy if exists bubble_room_presence_read on realtime.messages;
 create policy bubble_room_presence_read on realtime.messages
 for select to authenticated using (
