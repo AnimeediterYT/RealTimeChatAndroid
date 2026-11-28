@@ -677,7 +677,7 @@ export default function Page() {
           <div className="header-title">
             <button className="header-icon mobile-menu-toggle" aria-label={mobileSidebarOpen?'Close navigation':'Open navigation'} aria-controls="mobile-community-sidebar" aria-expanded={mobileSidebarOpen} onClick={()=>setMobileSidebarOpen((open)=>!open)}><Menu size={19}/></button>
             {activeView==='servers'&&<><Server size={20}/><strong>Servers</strong></>}
-            {activeView==='chat'&&<><Hash size={20}/><strong>{roomOpen&&room?'# general':other?.display_name||'Messages'}</strong></>}
+            {activeView==='chat'&&<><Hash size={20}/><strong>{roomOpen&&room?'# '+(roomChannels.find((channel)=>channel.id===activeChannelId)?.name||'general'):other?.display_name||'Messages'}</strong></>}
             {activeView==='inbox'&&<><Bell size={20}/><strong>Inbox</strong></>}
           {activeView==='friends'&&<><Users size={20}/><strong>Friends</strong></>}
             {activeView==='requests'&&<><Bell size={20}/><strong>Friend requests</strong></>}
