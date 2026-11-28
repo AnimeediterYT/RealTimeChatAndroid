@@ -1,7 +1,7 @@
 create extension if not exists pgtap with schema extensions;
 
 begin;
-select plan(51);
+select plan(53);
 
 select has_table('public','user_blocks','block list table exists');
 select has_table('public','notifications','in-app notifications table exists');
@@ -72,10 +72,15 @@ select ok((select sender_id='10000000-0000-4000-8000-000000000001'
   and sender_name='Guest A' and channel_id is not null
   from public.chat_messages where room_id='TST001' limit 1),
   'message sender and default channel are assigned by database trigger');
+insert into public.chat_message_attachments(message_id,room_id,uploader_id,storage_path,file_name,mime_type,size_bytes)
+select id,room_id,sender_id,'TST001/10000000-0000-4000-8000-000000000001/test.txt','test.txt','text/plain',12
+from public.chat_messages where room_id='TST001' order by created_at limit 1;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated","is_anonymous":true}',true);
 select is((select count(*)::int from public.chat_messages where room_id='TST001'),1,
   'room member can read room history');
+select is((select count(*)::int from public.chat_message_attachments where room_id='TST001'),1,
+  'room member can read room attachment metadata');
 select is((select count(*)::int from public.notifications where user_id='10000000-0000-4000-8000-000000000002'),1,
   'room message creates a notification for another member');
 insert into public.notification_preferences(user_id,room_messages)
@@ -93,6 +98,8 @@ select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003'
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000003","role":"authenticated","is_anonymous":true}',true);
 select is((select count(*)::int from public.chat_messages where room_id='TST001'),0,
   'non-member cannot read room history');
+select is((select count(*)::int from public.chat_message_attachments where room_id='TST001'),0,
+  'non-member cannot read room attachment metadata');
 select is((select count(*)::int from public.room_presence where room_id='TST001'),0,
   'non-member cannot see room presence');
 
