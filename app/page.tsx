@@ -8,6 +8,8 @@ type RoomMessage = { id: string; room_id: string; sender_name: string; body: str
 type NotificationItem = { id: string; actor_id: string | null; kind: string; title: string; body: string; href: string | null; created_at: string; read_at: string | null }
 type NotificationPreferences = { room_messages: boolean; private_messages: boolean; friend_requests: boolean; mentions: boolean }
 const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = { room_messages: true, private_messages: true, friend_requests: true, mentions: true }
+const SAVED_ROOMS_STORAGE_KEY = 'bubble_saved_rooms:v1'
+const LEGACY_SAVED_ROOMS_STORAGE_KEY = 'bubble_saved_rooms'
 type RoomAttachment = { id: string; message_id: string; room_id: string; storage_path: string; file_name: string; mime_type: string; size_bytes: number }
 type Profile = { id: string; username: string; display_name: string; bio: string; avatar_url?: string | null }
 type FriendRequest = { id: string; sender_id: string; receiver_id: string; status: string; created_at: string }
@@ -55,11 +57,11 @@ export default function Page() {
   const rememberRoom = useCallback((code: string) => {
     let previous: string[] = []
     try {
-      const parsed = JSON.parse(localStorage.getItem('bubble_saved_rooms') || '[]')
+      const parsed = JSON.parse(localStorage.getItem(SAVED_ROOMS_STORAGE_KEY) || localStorage.getItem(LEGACY_SAVED_ROOMS_STORAGE_KEY) || '[]')
       if (Array.isArray(parsed)) previous = parsed.filter((value): value is string => typeof value === 'string' && /^[A-Z0-9]{6}$/.test(value))
     } catch {}
     const next = [code, ...previous.filter((saved) => saved !== code)].slice(0, 8)
-    localStorage.setItem('bubble_saved_rooms', JSON.stringify(next))
+    try { localStorage.setItem(SAVED_ROOMS_STORAGE_KEY, JSON.stringify(next)); localStorage.removeItem(LEGACY_SAVED_ROOMS_STORAGE_KEY) } catch {}
     setSavedRooms(next)
   }, [])
 
@@ -91,11 +93,15 @@ export default function Page() {
 
   useEffect(() => {
     try {
-      const parsed = JSON.parse(localStorage.getItem('bubble_saved_rooms') || '[]')
-      if (Array.isArray(parsed)) setSavedRooms(parsed.filter((value): value is string => typeof value === 'string' && /^[A-Z0-9]{6}$/.test(value)).slice(0, 8))
-    } catch {
-      localStorage.removeItem('bubble_saved_rooms')
-    }
+      const raw = localStorage.getItem(SAVED_ROOMS_STORAGE_KEY) || localStorage.getItem(LEGACY_SAVED_ROOMS_STORAGE_KEY) || '[]'
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed)) {
+        const valid = parsed.filter((value): value is string => typeof value === 'string' && /^[A-Z0-9]{6}$/.test(value)).slice(0, 8)
+        setSavedRooms(valid)
+        localStorage.setItem(SAVED_ROOMS_STORAGE_KEY,JSON.stringify(valid))
+        localStorage.removeItem(LEGACY_SAVED_ROOMS_STORAGE_KEY)
+      }
+    } catch {}
   }, [])
 
   useEffect(() => {
@@ -107,7 +113,7 @@ export default function Page() {
       if(!active||error)return
       setSavedRooms((previous)=>{
         const merged=Array.from(new Set([...(data||[]).map((row)=>row.room_id),...previous])).slice(0,8)
-        localStorage.setItem('bubble_saved_rooms',JSON.stringify(merged))
+        try { localStorage.setItem(SAVED_ROOMS_STORAGE_KEY,JSON.stringify(merged)); localStorage.removeItem(LEGACY_SAVED_ROOMS_STORAGE_KEY) } catch {}
         return merged
       })
     }
