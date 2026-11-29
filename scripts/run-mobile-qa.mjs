@@ -34,6 +34,8 @@ if (!values.API_URL || !values.ANON_KEY || !values.SERVICE_ROLE_KEY) {
   throw new Error('Supabase did not return local API_URL, ANON_KEY and SERVICE_ROLE_KEY values.')
 }
 
+console.log(`[Bubble Chat QA] Local Supabase API: ${values.API_URL}; anonymous key configured: ${Boolean(values.ANON_KEY)} (${values.ANON_KEY.length} chars).`)
+
 const env = {
   ...process.env,
   NEXT_PUBLIC_SUPABASE_URL: values.API_URL,
