@@ -202,6 +202,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await expect(resultRow.getByRole('button', { name: /Add friend/i })).toBeVisible()
   await resultRow.getByRole('button', { name: /Add friend/i }).click()
 
+  await peer.reload()
   await openDrawerItem(peer, 'Requests')
   await expect(peer.getByRole('heading', { name: 'Friend requests' })).toBeVisible()
   await peer.getByRole('button', { name: 'Accept' }).click()
@@ -218,6 +219,8 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
 
   await peer.reload()
   await peer.locator('.mobile-nav').getByRole('button', { name: 'Inbox' }).click()
+  await expect(peer.locator('.inbox-conversation').first()).toBeVisible()
+  await peer.locator('.inbox-conversation').first().click()
   await expect(peer.getByText('QA private message from Alice')).toBeVisible()
   await peerContext.close()
 
