@@ -905,7 +905,14 @@ export default function Page() {
             {(() => {
               const profile = profiles.find((person) => person.id === user?.id)
               const equipped = equippedCosmetics[user?.id || ''] || {}
-              const previewFor = (slot: string) => selectedCosmetic?.category === slot ? selectedCosmetic : SHOP_CATALOG.find((item) => item.id === equipped[slot])
+              const previewFor = (slot: string) => {
+                if (selectedCosmetic?.category === slot) return selectedCosmetic
+                if (selectedCosmetic?.category === 'bundles') {
+                  const componentId = selectedCosmetic.bundleItems.find((id) => SHOP_CATALOG.find((item) => item.id === id)?.category === slot)
+                  if (componentId) return SHOP_CATALOG.find((item) => item.id === componentId)
+                }
+                return SHOP_CATALOG.find((item) => item.id === equipped[slot])
+              }
               const previewDecoration = previewFor('avatar-decorations')
               const previewEffect = previewFor('profile-effects')
               const previewFrame = previewFor('profile-frames')
