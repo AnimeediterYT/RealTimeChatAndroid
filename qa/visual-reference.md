@@ -41,7 +41,7 @@ Test at compact widths of 320, 360, 375, 390, 414 and 430 CSS px; medium widths 
 
 ## Required review loop
 
-1. Run `pnpm qa:mobile` against the disposable local Supabase stack.
+1. Install browser engines once with `pnpm exec playwright install chromium webkit` (Linux CI also installs OS dependencies). Run `pnpm qa:mobile`; the runner starts and resets the disposable local Supabase stack automatically.
 2. Review every screenshot, trace, console error, failed assertion and test report.
 3. Compare the screen to this contract and the official references above.
 4. Fix the root cause in the app; do not weaken assertions to hide a defect.
