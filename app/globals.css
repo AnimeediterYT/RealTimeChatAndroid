@@ -816,3 +816,7 @@ html,body{background:#0d1020;color:#e8eaf4}
 .saved-room-folder-delete{display:grid;width:24px;height:24px;flex:none;place-items:center;border:0;border-radius:5px;background:transparent;color:#8792ae;opacity:.65;cursor:pointer}
 .saved-room-folder-delete:hover{background:#da373c22;color:#ff8d96;opacity:1}
 @media(max-width:700px){.saved-room-folder-delete{width:32px;height:32px;opacity:1}}
+
+.reply-parent-preview{display:grid;gap:3px;max-width:min(100%,520px);margin:3px 0 8px;padding:7px 10px;border-left:2px solid #8b7cf0;border-radius:0 7px 7px 0;background:#8b7cf012;color:#aeb8d1}
+.reply-parent-preview span{font-size:10px;font-weight:700;color:#c1b8ff}
+.reply-parent-preview p{overflow:hidden;margin:0;color:#aeb8d1;font-size:12px;line-height:1.45;text-overflow:ellipsis;white-space:nowrap}
