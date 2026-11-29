@@ -159,20 +159,6 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: latest
-      - name: Start disposable local Supabase and apply migrations
-        run: |
-          supabase start
-          supabase db reset
-      - name: Export disposable local Supabase keys
-        shell: bash
-        run: |
-          set -euo pipefail
-          eval "$(supabase status -o env)"
-          {
-            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
-            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY"
-            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
-          } >> "$GITHUB_ENV"
       - name: Install mobile browser engines
         run: pnpm exec playwright install --with-deps chromium webkit
       - name: Run mobile journeys and visual layout checks
