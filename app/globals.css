@@ -820,3 +820,26 @@ html,body{background:#0d1020;color:#e8eaf4}
 .reply-parent-preview{display:grid;gap:3px;max-width:min(100%,520px);margin:3px 0 8px;padding:7px 10px;border-left:2px solid #8b7cf0;border-radius:0 7px 7px 0;background:#8b7cf012;color:#aeb8d1}
 .reply-parent-preview span{font-size:10px;font-weight:700;color:#c1b8ff}
 .reply-parent-preview p{overflow:hidden;margin:0;color:#aeb8d1;font-size:12px;line-height:1.45;text-overflow:ellipsis;white-space:nowrap}
+
+/* Reference-led authentication layout: preserve Bubble Chat's existing palette. */
+.auth-overlay{padding:clamp(14px,3vw,28px);background:rgba(17,18,20,.94)}
+.auth-card.auth-card-reference{width:min(430px,100%);max-height:calc(100dvh - 32px);gap:17px;overflow-y:auto;padding:clamp(22px,5vw,34px);border:1px solid #454852;border-radius:22px;background:linear-gradient(155deg,#303238 0%,#292b30 58%,#25272c 100%);box-shadow:0 28px 90px #0009,0 0 0 1px #ffffff08 inset}
+.auth-card-reference .auth-brand{gap:12px;margin:0 0 2px;padding-bottom:16px;border-bottom:1px solid #ffffff12}
+.auth-card-reference .rail-logo{width:42px;height:42px;display:grid;place-items:center;border-radius:14px;background:#5865f2;color:#fff;font-size:18px;font-weight:850}
+.auth-card-reference .auth-heading{display:grid;gap:5px;padding:3px 0 1px}
+.auth-card-reference .auth-heading .eyebrow{margin:0;color:#a5a6f6;font-size:10px;font-weight:800;letter-spacing:.14em}
+.auth-card-reference .auth-heading h2{margin:0;color:#f2f3f5;font-size:clamp(25px,6vw,30px);font-weight:760;line-height:1.12;letter-spacing:-.045em}
+.auth-card-reference .auth-heading p:last-child{margin:3px 0 0;color:#b5bac1;font-size:12px;line-height:1.55}
+.auth-card-reference .form-label{gap:7px;color:#dbdee1;font-size:11px;font-weight:700}
+.auth-card-reference .form-input{min-height:47px;padding:0 14px;border:1px solid #484b55;border-radius:11px;background:#202127;color:#f2f3f5;font-size:13px;transition:border-color .15s ease,box-shadow .15s ease}
+.auth-card-reference .form-input:focus{border-color:#7983f5;outline:0;box-shadow:0 0 0 3px #5865f226}
+.auth-card-reference .discord-primary,.auth-card-reference .discord-secondary{min-height:47px;border-radius:12px;font-size:13px;font-weight:750}
+.auth-card-reference .discord-primary{background:#5865f2;box-shadow:0 8px 22px #5865f233}
+.auth-card-reference .discord-primary:hover{background:#4752c4}
+.auth-card-reference .discord-secondary{border-color:#4a4d55;background:#383a40}
+.auth-card-reference .auth-switch{padding:4px 6px;color:#b5bac1;font-size:11px;line-height:1.5}
+.auth-card-reference .auth-switch:hover,.auth-card-reference .text-button:hover{color:#c9caff}
+.auth-card-reference .auth-error{padding:10px 12px;border:1px solid #f38b8d35;border-radius:9px;background:#f38b8d0d;line-height:1.5}
+.auth-card-reference button:focus-visible{outline:2px solid #a5a6f6;outline-offset:3px}
+@media(max-width:480px){.auth-overlay{place-items:center;padding:12px}.auth-card.auth-card-reference{width:100%;max-height:calc(100dvh - 24px);gap:15px;padding:22px 19px;border-radius:19px}}
+@media(max-height:620px){.auth-overlay{place-items:start center}.auth-card.auth-card-reference{margin:auto 0}}
