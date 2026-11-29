@@ -654,20 +654,80 @@ export default function Page() {
   const selectedCosmetic = SHOP_CATALOG.find((item) => item.id === decoration)
 
   const signOut = async () => { await supabase?.auth.signOut(); setUser(null); setConversation(null); setConversations([]); setRoomOpen(false); setRoom(''); setRoomMessages([]); setPrivateMessages([]); setActiveView('servers') }
+  const guestAuthMessage = (message: string) => {
+    const normalized = message.toLowerCase()
+    if (normalized.includes('anonymous') && (normalized.includes('disabled') || normalized.includes('not enabled'))) {
+      return 'Guest sign-in is turned off in Supabase. Enable Authentication → Sign-in providers → Anonymous sign-ins for this project.'
+    }
+    if (normalized.includes('captcha')) return 'Guest sign-in was blocked by CAPTCHA protection. Check the Supabase CAPTCHA settings and try again.'
+    if (normalized.includes('rate limit') || normalized.includes('too many')) return 'Too many guest sign-in attempts. Wait a few minutes, then retry.'
+    return message || 'Guest sign-in failed. Please retry or use an account.'
+  }
+
+  const startGuestSession = async () => {
+    if (!supabase || busy) return
+    const name = guestName.trim().replace(/\\s+/g, ' ').slice(0, 24)
+    if (!name) { setAuthError('Choose a guest display name first.'); return }
+    setBusy('guest')
+    setAuthError('')
+    try {
+      const { data: current } = await supabase.auth.getSession()
+      let session = current.session
+      if (!session) {
+        const result = await supabase.auth.signInAnonymously()
+        if (result.error) {
+          setAuthError(guestAuthMessage(result.error.message))
+          return
+        }
+        session = result.data.session
+      }
+      if (!session) {
+        setAuthError('Supabase did not return a guest session. Check Anonymous sign-ins and retry.')
+        return
+      }
+      localStorage.setItem('bubble_guest_display_name', name)
+      setGuestName(name)
+      setUser(session.user)
+      setAuthReady(true)
+      const requestedRoom = (new URLSearchParams(window.location.search).get('room') || '').toUpperCase()
+      if (requestedRoom) {
+        const { error } = await supabase.rpc('join_chat_room', { p_room_id: requestedRoom, p_display_name: session.user.is_anonymous ? name : null })
+        if (error) setRoomError(error.message || 'Could not join this room. Check the code and retry.')
+        else {
+          setRoom(requestedRoom)
+          setRoomOpen(true)
+          setActiveView('chat')
+          rememberRoom(requestedRoom)
+        }
+      }
+    } catch (error) {
+      setAuthError(error instanceof Error ? guestAuthMessage(error.message) : 'Guest sign-in failed. Please retry.')
+    } finally {
+      setBusy('')
+    }
+  }
+
   const ensureRoomSession = async () => {
     if (!supabase) return false
-    const name = guestName.trim().slice(0, 24)
-    const { data } = await supabase.auth.getSession()
+    const name = (guestName.trim() || localStorage.getItem('bubble_guest_display_name') || '').replace(/\\s+/g, ' ').slice(0, 24)
+    const { data, error } = await supabase.auth.getSession()
+    if (error) { setRoomError(error.message); return false }
     if (data.session) {
       if (data.session.user.is_anonymous && !name) { setRoomError('Choose a guest display name before joining a room.'); return false }
       if (data.session.user.is_anonymous) localStorage.setItem('bubble_guest_display_name', name)
+      setUser(data.session.user)
       return true
     }
-    if (!name) { setRoomError('Choose a guest display name before joining a room.'); return false }
+    if (!name) { setGuestMode(true); setAuthError('Choose a guest display name to continue.'); return false }
     const guest = await supabase.auth.signInAnonymously()
-    if (guest.error || !guest.data.session) { setRoomError('Guest access is unavailable. Please sign in and retry.'); return false }
+    if (guest.error || !guest.data.session) {
+      setRoomError(guestAuthMessage(guest.error?.message || 'Supabase did not return a guest session.'))
+      setGuestMode(true)
+      return false
+    }
     localStorage.setItem('bubble_guest_display_name', name)
-    setUser(guest.data.user); setAuthReady(true)
+    setUser(guest.data.session.user)
+    setAuthReady(true)
     return true
   }
   const openSavedRoom = async (code: string) => {
@@ -896,13 +956,13 @@ export default function Page() {
         <button aria-current={activeView==='settings'||activeView==='profile'?'page':undefined} className={activeView==='settings'||activeView==='profile'?'active':''} onClick={()=>{setActiveView('settings');setMobileSidebarOpen(false)}}><Settings size={20}/><span>Settings</span></button>
       </nav>
 
-      {authReady&&!user&&supabase&&<div className="auth-overlay"><form onSubmit={(e)=>{e.preventDefault();authenticate()}} className="auth-card">
+      {authReady&&!user&&supabase&&<div className="auth-overlay"><form onSubmit={(e)=>{e.preventDefault();if(guestMode)void startGuestSession();else void authenticate()}} className="auth-card auth-card-reference">
         <div className="auth-brand"><span className="rail-logo">b.</span><div><strong>Bubble Chat</strong><small>Your conversations, connected.</small></div></div>
         {guestMode ? <>
           <div className="auth-heading"><p className="eyebrow">GUEST ACCESS</p><h2>Continue as a guest.</h2><p>Choose a temporary name to enter a room. No account or email is required.</p></div>
           <label className="form-label">Guest display name<input required maxLength={24} value={guestName} onChange={(e)=>setGuestName(e.target.value.slice(0,24))} placeholder="Name shown in rooms" className="form-input"/></label>
           {authError&&<p className="auth-error" role="alert">{authError}</p>}
-          <button type="button" disabled={busy==='guest'||busy==='auth'} onClick={async()=>{const name=guestName.trim();if(!name){setAuthError('Choose a guest display name first.');return}setBusy('guest');localStorage.setItem('bubble_guest_display_name',name);const {data,error}=await supabase.auth.signInAnonymously();if(error)setAuthError('Guest access is disabled in Supabase. Enable Authentication → Providers → Anonymous Sign-Ins, then retry.');else{setUser(data.user);const requestedRoom=(new URLSearchParams(window.location.search).get('room')||'').toUpperCase();if(requestedRoom){const {error:joinError}=await supabase.rpc('join_chat_room',{p_room_id:requestedRoom,p_display_name:name});if(joinError)setRoomError('Could not join this room. Check the code and try again.');else{setRoom(requestedRoom);setRoomOpen(true);rememberRoom(requestedRoom)}}}setBusy('')}} className="discord-primary full-width">{busy==='guest'?'Connecting…':'Start guest session'}</button>
+          <button type="button" disabled={busy==='guest'||busy==='auth'} onClick={()=>void startGuestSession()} className="discord-primary full-width">{busy==='guest'?'Connecting…':'Start guest session'}</button>
           <button type="button" onClick={()=>{setGuestMode(false);setAuthError('')}} className="auth-switch">Back to account sign up</button>
         </> : <>
           <div className="auth-heading"><p className="eyebrow">{authMode==='sign-up'?'CREATE AN ACCOUNT':'WELCOME BACK'}</p><h2>{authMode==='sign-up'?'Make your space.':'Sign in to Bubble Chat'}</h2><p>Use your email to continue.</p></div>
