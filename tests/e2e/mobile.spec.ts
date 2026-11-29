@@ -151,6 +151,10 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
 
   await page.getByRole('button', { name: /Profile customisation/i }).click()
   await expect(page.getByRole('heading', { name: 'Profile and settings' })).toBeVisible()
+  await expect(page.locator('.profile-edit-effect')).toBeVisible()
+  await expect(page.locator('.profile-edit-frame')).toBeVisible()
+  await expect(page.locator('.profile-edit-avatar-art')).toBeVisible()
+  await expect(page.locator('.profile-edit-nameplate svg')).toBeVisible()
   await page.getByLabel('Display name').fill('QA Alice Mobile')
   await page.getByLabel('About me').fill('Mobile QA profile update.')
   await page.getByRole('button', { name: 'Save changes' }).click()
