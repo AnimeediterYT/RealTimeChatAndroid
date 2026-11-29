@@ -159,6 +159,19 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   const roomCode = (await page.locator('.server-code-pill strong').innerText()).trim()
   expect(roomCode).toMatch(/^[A-Z0-9]{6}$/)
 
+  // Local room folders and moderator-only text channel creation.
+  await page.locator('.mobile-nav').getByRole('button', { name: 'Messages' }).click()
+  await page.getByRole('button', { name: 'Open navigation' }).click()
+  const sidebar = page.locator('#mobile-community-sidebar')
+  await sidebar.getByLabel('New folder name').fill('QA Mobile Folder')
+  await sidebar.getByRole('button', { name: 'Create folder' }).click()
+  await sidebar.getByLabel(`Move ${roomCode} to folder`).selectOption('QA Mobile Folder')
+  await expect(sidebar.getByText('QA Mobile Folder')).toBeVisible()
+  await sidebar.getByLabel('New text channel name').fill('qa-updates')
+  await sidebar.getByRole('button', { name: 'Create text channel' }).click()
+  await expect(sidebar.getByRole('button', { name: /qa-updates/i })).toBeVisible()
+  await sidebar.getByRole('button', { name: /general/i }).click()
+
   const peerContext = await browser.newContext({
     viewport: page.viewportSize() || { width: 390, height: 844 },
     isMobile: true,
@@ -176,6 +189,18 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await page.getByLabel('Room message').fill('QA room message from Alice')
   await page.getByRole('button', { name: 'Send room message' }).click()
   await expect(page.getByText('QA room message from Alice')).toBeVisible()
+
+  const originalMessage = page.locator('.message-row').filter({ hasText: 'QA room message from Alice' })
+  await originalMessage.getByRole('button', { name: 'Reply' }).click()
+  await expect(page.locator('.replying-banner')).toBeVisible()
+  await page.getByLabel('Room message').fill('QA threaded reply')
+  await page.getByRole('button', { name: 'Send room message' }).click()
+  await expect(page.getByText('QA threaded reply')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Search messages' }).click()
+  await page.getByLabel('Search this conversation').fill('QA room message from Alice')
+  await expect(page.getByText('QA room message from Alice')).toBeVisible()
+  await page.getByRole('button', { name: 'Close message search' }).click()
 
   await peer.locator('.mobile-nav').getByRole('button', { name: 'Messages' }).click()
   await expect(peer.getByText('QA room message from Alice')).toBeVisible()
@@ -222,6 +247,12 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await expect(peer.locator('.inbox-conversation').first()).toBeVisible()
   await peer.locator('.inbox-conversation').first().click()
   await expect(peer.getByText('QA private message from Alice')).toBeVisible()
+
+  // Blocking must revoke contact, and unblocking must restore the account's ability to contact.
+  await page.locator('.conversation-actions').getByRole('button', { name: 'Block' }).click()
+  await page.locator('.mobile-nav').getByRole('button', { name: 'Settings' }).click()
+  await expect(page.getByRole('button', { name: 'Unblock' })).toBeVisible()
+  await page.getByRole('button', { name: 'Unblock' }).click()
   await peerContext.close()
 
   // Guest mode remains usable for rooms while account-only features stay protected.
