@@ -558,7 +558,7 @@ export default function Page() {
       }
     } else if (authMode === 'sign-up' && !result.data.session) {
       setSignupAwaitingConfirmation(true)
-      setAuthError('Your signup request was received. Confirm your email before signing in. Check your inbox and spam folder.')
+      setAuthError('If this email is eligible for a new signup, Supabase will send a confirmation link. Check your inbox and spam folder. If you already have an account, switch to Sign in or use Forgot password.')
     } else {
       setSignupAwaitingConfirmation(false)
     }
