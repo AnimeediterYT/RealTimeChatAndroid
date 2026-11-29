@@ -680,25 +680,27 @@ export default function Page() {
       setBusy('')
       return
     }
-    const { data: message, error: messageError } = await supabase.from('chat_messages')
-      .insert({room_id:room,body:`📎 ${safeName}`,channel_id:activeChannelId||null})
-      .select('id,room_id,sender_id,sender_name,body,parent_message_id,reaction,created_at').single()
+    const { data: message, error: messageError } = await supabase.rpc('send_room_attachment', {
+      p_room_id: room,
+      p_channel_id: activeChannelId || null,
+      p_storage_path: storagePath,
+      p_file_name: safeName,
+      p_mime_type: file.type,
+      p_size_bytes: file.size
+    })
     if (messageError || !message) {
-      await supabase.storage.from('chat-attachments').remove([storagePath])
-      setRoomError('The attachment was uploaded but its message could not be created.')
+      const { error: cleanupError } = await supabase.storage.from('chat-attachments').remove([storagePath])
+      setRoomError(messageError?.message || (cleanupError ? 'Attachment could not be linked and temporary storage cleanup failed.' : 'The attachment could not be sent. Please retry.'))
       setBusy('')
       return
     }
-    const { error: metadataError } = await supabase.from('chat_message_attachments').insert({
-      message_id:message.id,room_id:room,uploader_id:user.id,storage_path:storagePath,
-      file_name:safeName,mime_type:file.type,size_bytes:file.size
-    })
-    if (metadataError) {
-      await supabase.storage.from('chat-attachments').remove([storagePath])
-      setRoomError(metadataError.message || 'The attachment could not be linked to its message.')
-    } else if (message) {
-      setRoomMessages((previous)=>mergeById(previous,[message as RoomMessage]))
-    }
+    const sentMessage = message as unknown as RoomMessage
+    setRoomMessages((previous)=>mergeById(previous,[sentMessage]))
+    const { data: metadata } = await supabase.from('chat_message_attachments')
+      .select('id,message_id,room_id,storage_path,file_name,mime_type,size_bytes')
+      .eq('message_id',sentMessage.id)
+      .maybeSingle()
+    if (metadata) setRoomAttachments((previous)=>({...previous,[sentMessage.id]:mergeById(previous[sentMessage.id]||[],[metadata as RoomAttachment])}))
     setBusy('')
   }
 
