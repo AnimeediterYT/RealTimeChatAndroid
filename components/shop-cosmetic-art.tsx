@@ -57,8 +57,8 @@ export function ShopCosmeticArt({category,index=0,name='',className=''}:{categor
         <circle cx="90" cy="90" r="72" fill="none" stroke={`url(#${id}-metal)`} strokeWidth={safeIndex%3===0?5:3} strokeDasharray={safeIndex%4===0?'none':safeIndex%4===1?'2 5':safeIndex%4===2?'12 5':'24 5 3 5'}/>
         <circle cx="90" cy="90" r="61" fill="none" stroke={c} strokeWidth="1.4" opacity=".85"/>
         <g className="cosmetic-orbit"><ellipse cx="90" cy="90" rx={safeIndex%2?78:67} ry={safeIndex%3?30:49} fill="none" stroke={a} strokeWidth="2" strokeDasharray={safeIndex%2?'3 7':'18 8'}/><circle cx="17" cy="67" r="4" fill={c}/><circle cx="157" cy="111" r="5" fill={a}/></g>
-        <path d={ornament} transform={safeIndex%2?'rotate(12 90 90)':''} fill={`url(#${id}-metal)`} stroke={c} strokeWidth="1.2" opacity=".94"/>
-        <circle cx="90" cy="90" r="44" fill="#10172a" stroke={a} strokeWidth="2.5"/>
+        <path d={ornament} transform={safeIndex%2?'rotate(12 90 90)':''} fill="none" stroke={`url(#${id}-metal)`} strokeWidth="3.5" strokeLinejoin="round" opacity=".98"/>
+        <circle cx="90" cy="90" r="44" fill="none" stroke={a} strokeWidth="2.5"/>
         <circle cx="90" cy="90" r="36" fill="none" stroke={c} strokeWidth="1.5" strokeDasharray={safeIndex%3?'3 4':'none'}/>
         <g fill={c}><Star x={90} y={18} size={6+safeIndex%4}/><Star x={160} y={90} size={5+safeIndex%3}/><Star x={90} y={162} size={6}/><Star x={20} y={90} size={5}/></g>
         {safeIndex%4===0&&<g fill="none" stroke={c} strokeWidth="2"><path d="M90 12 L98 35 L122 43 L98 51 L90 74 L82 51 L58 43 L82 35Z"/><path d="M90 106 L98 129 L122 137 L98 145 L90 168 L82 145 L58 137 L82 129Z"/></g>}
