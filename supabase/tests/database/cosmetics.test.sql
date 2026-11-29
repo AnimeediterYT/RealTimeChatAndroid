@@ -33,7 +33,7 @@ select is((select count(*)::int from public.user_cosmetic_inventory),1,'owner ca
 
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000015',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000015","role":"authenticated","is_anonymous":false}',true);
-select is((select count(*)::int from public.user_cosmetic_inventory),0,'another account cannot read someone else\'s inventory');
+select is((select count(*)::int from public.user_cosmetic_inventory),0,'another account cannot read someone else''s inventory');
 select lives_ok(
   $$select count(*) from public.user_cosmetic_equipment$$,
   'registered users can read equipped cosmetics to render other profiles');
