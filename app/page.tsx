@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type FormEvent } from 'react'
 import { createClient, type RealtimeChannel, type User } from '@supabase/supabase-js'
 import { Bell, Check, CircleUserRound, ChevronDown, ChevronRight, Compass, Copy, Crown, Folder, Hash, Home, ImagePlus, LayoutDashboard, Menu, MessageCircle, Palette, Plus, Search, Send, Server, Settings, ShieldCheck, ShoppingBag, Sparkles, Store, UserPlus, Users, X } from 'lucide-react'
 
@@ -79,7 +79,7 @@ export default function Page() {
     } catch {}
   }, [])
 
-  const createRoomFolder = (event: React.FormEvent<HTMLFormElement>) => {
+  const createRoomFolder = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const name = newRoomFolderName.trim().replace(/\\s+/g, ' ').slice(0,24)
     if (!name || roomFolderNames.some((folder) => folder.toLowerCase() === name.toLowerCase()) || roomFolderNames.length >= 12) return
