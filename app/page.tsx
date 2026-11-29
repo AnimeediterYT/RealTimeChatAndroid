@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type FormEvent } from 'react'
 import { createClient, type RealtimeChannel, type User } from '@supabase/supabase-js'
-import { ShopCosmeticArt } from '@/components/shop-cosmetic-art'
+import { ShopCosmeticArt, ShopCosmeticPreview } from '@/components/shop-cosmetic-art'
 import { Bell, Check, CircleUserRound, ChevronDown, ChevronRight, Compass, Copy, Crown, Folder, Hash, Home, ImagePlus, LayoutDashboard, Menu, MessageCircle, Palette, Plus, Search, Send, Server, Settings, ShieldCheck, ShoppingBag, Sparkles, Store, Trash2, UserPlus, Users, X } from 'lucide-react'
 
 type RoomMessage = { id: string; room_id: string; sender_id?: string | null; sender_name: string; body: string; channel_id?: string | null; parent_message_id?: string | null; reaction?: string | null; created_at: string }
@@ -1021,8 +1021,7 @@ export default function Page() {
               const owned=ownedCosmeticIds.includes(item.id); const equipped=equippedCosmetics[user?.id||'']?.[item.category]===item.id;
               return <article className={'decoration-card shop-item-card shop-item-'+item.category+' shop-variant-'+Number(item.id.slice(-2))+(equipped?' is-selected':'')} key={item.id}>
                 <button type="button" className="shop-preview-button" onClick={()=>setDecoration(decoration===item.id?'':item.id)} aria-label={'Preview '+item.name}>
-                  <div className={'decoration-preview decoration-'+item.id}><ShopCosmeticArt category={item.category} index={Number(item.id.slice(-2))-1} name={item.name}/>
-                  <small>{item.name}</small></div>
+                  <div className="shop-real-preview-host"><ShopCosmeticPreview category={item.category} index={Number(item.id.slice(-2))-1} name={item.name}/></div>
                 </button>
                 <div className="decoration-card-copy"><div className="shop-item-title"><strong>{item.name}</strong>{equipped&&<span className="shop-equipped-tag">Equipped</span>}{owned&&!equipped&&<span className="shop-owned-tag">Owned</span>}</div><p>{item.description}</p>
                   {item.category==='bundles'&&<div className="shop-bundle-includes">Includes 4 matching cosmetics{item.bundleItems.every((id)=>ownedCosmeticIds.includes(id))?' · all collected':''}</div>}
