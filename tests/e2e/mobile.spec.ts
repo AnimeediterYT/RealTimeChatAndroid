@@ -9,8 +9,10 @@ type QaUser = {
   displayName: string
 }
 
-async function qaUsers(): Promise<QaUser[]> {
-  return JSON.parse(await readFile('test-results/qa-users.json', 'utf8')) as QaUser[]
+async function qaUsers(projectName: string): Promise<QaUser[]> {
+  const project = projectName === 'android-chrome' ? 'android' : 'iphone'
+  const users = JSON.parse(await readFile('test-results/qa-users.json', 'utf8')) as (QaUser & { project: string })[]
+  return users.filter((user) => user.project === project)
 }
 
 async function signIn(page: Page, user: QaUser) {
@@ -28,7 +30,10 @@ async function auditMobileScreen(page: Page, info: TestInfo, name: string) {
   const metrics = await page.evaluate(() => {
     const nav = document.querySelector('.mobile-nav')
     const targets = nav
-      ? Array.from(nav.querySelectorAll('button')).filter((button) => getComputedStyle(button).display !== 'none').map((button) => {
+      ? Array.from(nav.querySelectorAll('button')).filter((button) => {
+          const rect = button.getBoundingClientRect()
+          return rect.width > 0 && rect.height > 0 && getComputedStyle(button).visibility !== 'hidden'
+        }).map((button) => {
           const rect = button.getBoundingClientRect()
           return { label: button.innerText.trim(), width: rect.width, height: rect.height }
         })
@@ -59,7 +64,7 @@ async function openDrawerItem(page: Page, label: string) {
 }
 
 test('complete mobile product journey and responsive visual audit', async ({ page, browser }, info) => {
-  const [alice, bob] = await qaUsers()
+  const [alice, bob] = await qaUsers(info.project.name)
   const consoleErrors: string[] = []
   page.on('pageerror', (error) => consoleErrors.push(error.message))
   page.on('console', (message) => {
@@ -70,15 +75,15 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await auditMobileScreen(page, info, '01-servers')
 
   // Core bottom navigation and empty states.
-  await page.getByRole('button', { name: 'Messages' }).click()
+  await page.locator('.mobile-nav').getByRole('button', { name: 'Messages' }).click()
   await expect(page.getByRole('heading', { name: 'Good conversations start here.' })).toBeVisible()
   await auditMobileScreen(page, info, '02-messages')
 
-  await page.getByRole('button', { name: 'Inbox' }).click()
+  await page.locator('.mobile-nav').getByRole('button', { name: 'Inbox' }).click()
   await expect(page.getByRole('heading', { name: 'Inbox' })).toBeVisible()
   await auditMobileScreen(page, info, '03-inbox')
 
-  await page.getByRole('button', { name: 'Friends' }).click()
+  await page.locator('.mobile-nav').getByRole('button', { name: 'Friends' }).click()
   await expect(page.getByRole('heading', { name: 'Friends' })).toBeVisible()
   await auditMobileScreen(page, info, '04-friends')
 
@@ -88,7 +93,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await auditMobileScreen(page, info, '05-discover')
 
   // Full cosmetic catalogue, collection, equipment and live profile studio.
-  await page.getByRole('button', { name: 'Shop' }).click()
+  await page.locator('.mobile-nav').getByRole('button', { name: 'Shop' }).click()
   await expect(page.getByRole('heading', { name: 'Your collection, your identity.' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Live profile preview' })).toBeVisible()
 
@@ -129,7 +134,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await auditMobileScreen(page, info, 'shop-my-collection')
 
   // Profile editing and notification preferences.
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.locator('.mobile-nav').getByRole('button', { name: 'Settings' }).click()
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
   await auditMobileScreen(page, info, '06-settings')
 
@@ -141,7 +146,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await expect(page.getByLabel('Display name')).toHaveValue('QA Alice Mobile')
   await auditMobileScreen(page, info, '07-profile')
 
-  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.locator('.mobile-nav').getByRole('button', { name: 'Settings' }).click()
   const roomPreference = page.getByRole('button', { name: /Room messages/ })
   const beforePreference = await roomPreference.getAttribute('aria-pressed')
   await roomPreference.click()
@@ -149,7 +154,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await auditMobileScreen(page, info, '08-settings-preferences')
 
   // Create a room, join from a second authenticated device, and exchange messages.
-  await page.getByRole('button', { name: 'Servers' }).click()
+  await page.locator('.mobile-nav').getByRole('button', { name: 'Servers' }).click()
   await page.locator('.server-home-actions .discord-primary').click()
   const roomCode = (await page.locator('.server-code-pill strong').innerText()).trim()
   expect(roomCode).toMatch(/^[A-Z0-9]{6}$/)
@@ -167,12 +172,12 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await peer.getByRole('button', { name: 'Join server' }).click()
   await expect(peer.locator('.server-code-pill strong')).toHaveText(roomCode)
 
-  await page.getByRole('button', { name: 'Messages' }).click()
+  await page.locator('.mobile-nav').getByRole('button', { name: 'Messages' }).click()
   await page.getByLabel('Room message').fill('QA room message from Alice')
   await page.getByRole('button', { name: 'Send room message' }).click()
   await expect(page.getByText('QA room message from Alice')).toBeVisible()
 
-  await peer.getByRole('button', { name: 'Messages' }).click()
+  await peer.locator('.mobile-nav').getByRole('button', { name: 'Messages' }).click()
   await expect(peer.getByText('QA room message from Alice')).toBeVisible()
   await auditMobileScreen(page, info, '09-room-chat')
   await auditMobileScreen(peer, info, '10-room-chat-peer')
@@ -190,7 +195,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await expect(page.getByRole('button', { name: /qa-mobile\.png/ })).toBeVisible({ timeout: 30_000 })
 
   // Send and accept a friend request, then verify private messaging.
-  await page.getByRole('button', { name: 'Friends' }).click()
+  await page.locator('.mobile-nav').getByRole('button', { name: 'Friends' }).click()
   await page.getByRole('button', { name: /Add a friend/i }).click()
   await page.locator('.discover-search input').fill(bob.username)
   const resultRow = page.locator('.people-list .person-row').filter({ hasText: bob.username })
@@ -202,7 +207,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await peer.getByRole('button', { name: 'Accept' }).click()
 
   await page.reload()
-  await page.getByRole('button', { name: 'Friends' }).click()
+  await page.locator('.mobile-nav').getByRole('button', { name: 'Friends' }).click()
   const friendRow = page.locator('.people-list .person-row').filter({ hasText: bob.username })
   await expect(friendRow).toBeVisible()
   await friendRow.getByRole('button', { name: 'Message' }).click()
@@ -212,10 +217,39 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await auditMobileScreen(page, info, '11-private-chat')
 
   await peer.reload()
-  await peer.getByRole('button', { name: 'Inbox' }).click()
+  await peer.locator('.mobile-nav').getByRole('button', { name: 'Inbox' }).click()
   await expect(peer.getByText('QA private message from Alice')).toBeVisible()
+  await peerContext.close()
+
+  // Guest mode remains usable for rooms while account-only features stay protected.
+  await page.locator('.mobile-nav').getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Log out' }).click()
+  await expect(page.locator('.auth-card')).toBeVisible()
+  await page.getByRole('button', { name: 'Continue as guest' }).click()
+  await page.getByLabel('Guest display name').fill('QA Guest')
+  await page.getByRole('button', { name: 'Start guest session' }).click()
+  await expect(page.getByRole('heading', { name: 'Make a place to belong.' })).toBeVisible()
+  await page.locator('.mobile-nav').getByRole('button', { name: 'Friends' }).click()
+  await expect(page.getByText(/Friend features require a registered account/)).toBeVisible()
+  await page.locator('.mobile-nav').getByRole('button', { name: 'Shop' }).click()
+  await expect(page.locator('.shop-auth-note').first()).toBeVisible()
+
+  // Width sweep catches overflow and tap-target regressions beyond one device preset.
+  for (const width of [320, 360, 375, 390, 414, 430, 600, 768, 839, 840, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 844 })
+    const metrics = await page.evaluate(() => ({
+      viewport: window.innerWidth,
+      document: document.documentElement.scrollWidth,
+      body: document.body.scrollWidth,
+    }))
+    expect(metrics.document, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(metrics.viewport + 1)
+    expect(metrics.body, `body overflow at ${width}px`).toBeLessThanOrEqual(metrics.viewport + 1)
+    await page.screenshot({ path: info.outputPath(`width-${width}.png`), fullPage: true })
+  }
+  await page.setViewportSize({ width: 844, height: 390 })
+  const landscape = await page.evaluate(() => ({ viewport: innerWidth, document: document.documentElement.scrollWidth }))
+  expect(landscape.document, 'landscape horizontal overflow').toBeLessThanOrEqual(landscape.viewport + 1)
 
   // Verify all tested journeys are free of uncaught client errors.
   expect(consoleErrors, 'uncaught browser errors').toEqual([])
-  await peerContext.close()
 })
