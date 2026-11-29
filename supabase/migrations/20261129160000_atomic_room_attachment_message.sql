@@ -29,7 +29,9 @@ begin
   if p_file_name is null
      or length(p_file_name) = 0
      or length(p_file_name) > 180
-     or p_file_name ~ '[/\\\\[:cntrl:]]' then
+     or position('/' in p_file_name) > 0
+     or position(chr(92) in p_file_name) > 0
+     or p_file_name ~ '[[:cntrl:]]' then
     raise exception 'Invalid attachment filename' using errcode = '22023';
   end if;
 
