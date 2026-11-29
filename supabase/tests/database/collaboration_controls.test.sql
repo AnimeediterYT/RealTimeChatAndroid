@@ -1,7 +1,7 @@
 create extension if not exists pgtap with schema extensions;
 
 begin;
-select plan(54);
+select plan(57);
 
 select has_table('public','user_blocks','block list table exists');
 select has_table('public','notifications','in-app notifications table exists');
@@ -95,7 +95,20 @@ select is((select count(*)::int from public.notifications where user_id='1000000
   'mention notifications still arrive when ordinary room notifications are muted');
 select is((select count(*)::int from public.notifications where user_id='10000000-0000-4000-8000-000000000002' and kind='mention'),1,
   'mention notification preference is evaluated independently');
+update public.notifications set read_at=now()
+where user_id='10000000-0000-4000-8000-000000000002' and href='/?room=TST001' and read_at is null;
+select is((select count(*)::int from public.notifications where user_id='10000000-0000-4000-8000-000000000002' and read_at is not null),2,
+  'room member can mark all their room notifications as read');
 
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000003","role":"authenticated","is_anonymous":true}',true);
+select is((select count(*)::int from public.notifications where user_id='10000000-0000-4000-8000-000000000002'),0,
+  'non-recipient cannot read another users notifications');
+update public.notifications set read_at=null where user_id='10000000-0000-4000-8000-000000000002';
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated","is_anonymous":true}',true);
+select is((select count(*)::int from public.notifications where user_id='10000000-0000-4000-8000-000000000002' and read_at is not null),2,
+  'non-recipient cannot modify another users read state');
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000003","role":"authenticated","is_anonymous":true}',true);
 select is((select count(*)::int from public.chat_messages where room_id='TST001'),0,
