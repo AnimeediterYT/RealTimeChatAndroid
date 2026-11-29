@@ -44,5 +44,7 @@ const env = {
   SUPABASE_SERVICE_ROLE_KEY: values.SERVICE_ROLE_KEY,
 }
 
+console.log('\n[Bubble Chat QA] Building the production export with local-only Supabase credentials...')
+run('pnpm', ['build'], env)
 console.log('\n[Bubble Chat QA] Running Android Chrome and iPhone Safari journeys...')
 run('pnpm', ['exec', 'playwright', 'test'], env)
