@@ -47,7 +47,7 @@ export default function Page() {
   const [user, setUser] = useState<User | null>(null)
   const [authReady, setAuthReady] = useState(!supabase)
   const [authMode, setAuthMode] = useState<'sign-in' | 'sign-up'>('sign-up')
-  const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [displayName, setDisplayName] = useState(''); const [username, setUsername] = useState(''); const [bio, setBio] = useState(''); const [avatarUrl, setAvatarUrl] = useState(''); const [guestName, setGuestName] = useState(''); const [guestMode, setGuestMode] = useState(false); const [authError, setAuthError] = useState(''); const [busy, setBusy] = useState('')
+  const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [displayName, setDisplayName] = useState(''); const [username, setUsername] = useState(''); const [bio, setBio] = useState(''); const [avatarUrl, setAvatarUrl] = useState(''); const [guestName, setGuestName] = useState(''); const [guestMode, setGuestMode] = useState(false); const [authError, setAuthError] = useState(''); const [signupAwaitingConfirmation, setSignupAwaitingConfirmation] = useState(false); const [busy, setBusy] = useState('')
   const [room, setRoom] = useState(''); const [roomInput, setRoomInput] = useState(''); const [roomOpen, setRoomOpen] = useState(false); const [savedRooms, setSavedRooms] = useState<string[]>([]); const [roomFolders, setRoomFolders] = useState<Record<string,string>>({}); const [roomFolderNames, setRoomFolderNames] = useState<string[]>([]); const [newRoomFolderName, setNewRoomFolderName] = useState(''); const [collapsedRoomFolders, setCollapsedRoomFolders] = useState<string[]>([]); const [roomUnreadCounts, setRoomUnreadCounts] = useState<Record<string, number>>({}); const [roomText, setRoomText] = useState(''); const [mentionQuery, setMentionQuery] = useState<string | null>(null); const [roomMessages, setRoomMessages] = useState<RoomMessage[]>([]); const [roomLoading, setRoomLoading] = useState(false); const [roomError, setRoomError] = useState(''); const [copied, setCopied] = useState(false)
   const [profiles, setProfiles] = useState<Profile[]>([]); const [requests, setRequests] = useState<FriendRequest[]>([]); const [friendships, setFriendships] = useState<Friendship[]>([]); const [notifications, setNotifications] = useState<NotificationItem[]>([]); const [notificationPreferences, setNotificationPreferences] = useState<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFERENCES); const [blockedUsers, setBlockedUsers] = useState<string[]>([]); const [search, setSearch] = useState(''); const [socialLoading, setSocialLoading] = useState(false); const [socialError, setSocialError] = useState('')
   const [conversation, setConversation] = useState<PrivateConversation | null>(null); const [conversations, setConversations] = useState<PrivateConversation[]>([]); const [privateMessages, setPrivateMessages] = useState<PrivateMessage[]>([]); const [privateText, setPrivateText] = useState('')
@@ -534,14 +534,48 @@ export default function Page() {
   const otherId = conversation && user ? (conversation.user_a === user.id ? conversation.user_b : conversation.user_a) : ''
   const other = profiles.find((p) => p.id === otherId)
 
+  const authRedirectUrl = () => process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL || `${window.location.origin}/auth/callback`
   const authenticate = async () => {
-    if (!supabase) return; setBusy('auth'); setAuthError('')
-    const result = authMode === 'sign-up' ? await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL || `${window.location.origin}/auth/callback`, data: { display_name: displayName.trim(), username: username.trim().toLowerCase() } } }) : await supabase.auth.signInWithPassword({ email: email.trim(), password })
+    if (!supabase) return
+    setBusy('auth'); setAuthError(''); setSignupAwaitingConfirmation(false)
+    const result = authMode === 'sign-up'
+      ? await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: authRedirectUrl(), data: { display_name: displayName.trim(), username: username.trim().toLowerCase() } } })
+      : await supabase.auth.signInWithPassword({ email: email.trim(), password })
     if (result.error) {
       const message = result.error.message.toLowerCase()
-      setAuthError(message.includes('invalid') || message.includes('credentials') ? 'Invalid email or password.' : result.error.message)
+      if (message.includes('over_email_send_rate_limit') || message.includes('security purposes') || message.includes('rate limit')) {
+        setSignupAwaitingConfirmation(authMode === 'sign-up')
+        setAuthError('Supabase is temporarily limiting confirmation emails. Wait at least 60 seconds, check your inbox and spam folder, then request another email if needed.')
+      } else if (message.includes('email_not_confirmed') || message.includes('email not confirmed')) {
+        setSignupAwaitingConfirmation(true)
+        setAuthError('This account still needs email confirmation. Request a new confirmation email below, then sign in.')
+      } else if (message.includes('invalid') || message.includes('credentials')) {
+        setAuthError('Invalid email or password.')
+      } else if (message.includes('already registered')) {
+        setAuthError('This email may already have an account. Try signing in or use Forgot password.')
+      } else {
+        setAuthError(result.error.message)
+      }
+    } else if (authMode === 'sign-up' && !result.data.session) {
+      setSignupAwaitingConfirmation(true)
+      setAuthError('Your signup request was received. Confirm your email before signing in. Check your inbox and spam folder.')
+    } else {
+      setSignupAwaitingConfirmation(false)
     }
-    else if (authMode === 'sign-up' && !result.data.session) setAuthError('Check your email to confirm your account, then sign in.')
+    setBusy('')
+  }
+  const resendSignupConfirmation = async () => {
+    if (!supabase || !email.trim()) { setAuthError('Enter the email address you used to sign up.'); return }
+    setBusy('resend-confirmation'); setAuthError('')
+    const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim(), options: { emailRedirectTo: authRedirectUrl() } })
+    if (error) {
+      const message = error.message.toLowerCase()
+      setAuthError(message.includes('over_email_send_rate_limit') || message.includes('security purposes') || message.includes('rate limit')
+        ? 'Email sending is rate-limited. Wait at least 60 seconds before requesting another confirmation email.'
+        : error.message)
+    } else {
+      setAuthError('If this address has a pending signup, a confirmation email has been requested. Check inbox and spam. If it is already confirmed, switch to Sign in.')
+    }
     setBusy('')
   }
   const sendPasswordReset = async () => {
@@ -868,12 +902,46 @@ export default function Page() {
             <div className="page-intro"><div><p className="eyebrow">PROFILE CUSTOMISATION</p><h1>Your collection, your identity.</h1><p>Discover cosmetics, preview the look, add available items to your collection, then equip each slot independently.</p></div></div>
             <div className="shop-feature-banner"><div><span className="eyebrow">THE BUBBLE SHOP</span><h2>Collect a look. Make it yours.</h2><p>Avatar decorations, profile effects, frames and nameplates each have their own equipment slot. Bundles add a coordinated set to your collection.</p></div><span className="shop-banner-mark"><Sparkles size={38}/></span></div>
             <div className="shop-account-strip"><div><strong>{ownedCosmeticIds.length} owned</strong><span>items in your collection</span></div><button className="discord-secondary" onClick={()=>setShopCategory('avatar-decorations')}>Browse shop</button><button className="discord-secondary" onClick={()=>setShopCategory('collection')}>My collection</button></div>
+            {(() => {
+              const profile = profiles.find((person) => person.id === user?.id)
+              const equipped = equippedCosmetics[user?.id || ''] || {}
+              const previewFor = (slot: string) => selectedCosmetic?.category === slot ? selectedCosmetic : SHOP_CATALOG.find((item) => item.id === equipped[slot])
+              const previewDecoration = previewFor('avatar-decorations')
+              const previewEffect = previewFor('profile-effects')
+              const previewFrame = previewFor('profile-frames')
+              const previewNameplate = previewFor('nameplates')
+              const previewName = profile?.display_name || displayName || user?.user_metadata?.display_name || 'Your display name'
+              const previewUsername = profile?.username || username || 'your_username'
+              return <section className="shop-studio" aria-label="Live profile preview">
+                <div className="shop-studio-copy">
+                  <span className="eyebrow">LIVE PROFILE STUDIO</span>
+                  <h2>Build your look before you equip it.</h2>
+                  <p>Select any cosmetic below to preview it on your profile. Your existing equipment stays on the other slots.</p>
+                  <div className="shop-studio-selected">{selectedCosmetic ? <><span>PREVIEWING</span><strong>{selectedCosmetic.name}</strong><small>{selectedCosmetic.category.replace(/-/g, ' ')}</small></> : <><span>YOUR CURRENT LOOK</span><strong>Profile preview</strong><small>Choose a cosmetic to try it on</small></>}</div>
+                  {selectedCosmetic&&<button type="button" className="shop-studio-clear" onClick={()=>setDecoration('none')}>Clear preview</button>}
+                </div>
+                <div className={'shop-studio-profile '+(previewFrame?'has-frame':'')+(previewEffect?' has-effect':'')}>
+                  <div className="shop-studio-cover"><span> BUBBLE CHAT MEMBER </span><Sparkles size={19}/></div>
+                  <div className="shop-studio-identity">
+                    <div className={'shop-studio-avatar '+(previewDecoration?'has-decoration':'')}>{avatarUrl?<img src={avatarUrl} alt=""/>:previewName.slice(0,1).toUpperCase()}</div>
+                    <div className="shop-studio-name">
+                      <strong className={previewNameplate?'has-nameplate':''}>{previewName}</strong>
+                      <small>@{previewUsername}</small>
+                    </div>
+                  </div>
+                  <p className="shop-studio-bio">{bio || profile?.bio || 'A little space to show your personality.'}</p>
+                  <div className="shop-studio-slots">
+                    {[previewDecoration,previewEffect,previewFrame,previewNameplate].map((item,index)=><span key={index} className={item?'is-filled':''}>{item?.name || ['Avatar','Effect','Frame','Nameplate'][index]}</span>)}
+                  </div>
+                </div>
+              </section>
+            })()}
             <div className="shop-toolbar"><div className="shop-section-heading"><div><h2>{shopCategory==='collection'?'Your collection':'Browse cosmetics'}</h2><p>{shopCategory==='collection'?'Everything you have collected and can equip':'100 original Bubble Chat cosmetics across five collections'}</p></div><span className="shop-free-tag">QA COLLECTION · NO CHARGES</span></div><label className="shop-search"><Search size={16}/><input value={shopSearch} onChange={(e)=>setShopSearch(e.target.value)} placeholder="Search cosmetics" aria-label="Search cosmetics"/>{shopSearch&&<button type="button" onClick={()=>setShopSearch('')} aria-label="Clear search">×</button>}</label></div>
             <div className="shop-category-tabs" role="tablist" aria-label="Shop categories">{SHOP_CATEGORIES.map((category)=><button type="button" role="tab" aria-selected={shopCategory===category.id} className={shopCategory===category.id?'active':''} key={category.id} onClick={()=>setShopCategory(category.id)}>{category.label}<span>{SHOP_CATALOG.filter((item)=>item.category===category.id).length}</span></button>)}<button type="button" role="tab" aria-selected={shopCategory==='collection'} className={shopCategory==='collection'?'active':''} onClick={()=>setShopCategory('collection')}>My collection<span>{ownedCosmeticIds.length}</span></button></div>
             <div className="shop-catalog-heading"><div><h2>{shopCategory==='collection'?'Owned cosmetics':SHOP_CATEGORIES.find((category)=>category.id===shopCategory)?.label}</h2><p>{shopCategory==='collection'?'Items you can equip on your profile':'Preview each item before adding it to your collection'}</p></div><span>{SHOP_CATALOG.filter((item)=>(shopCategory==='collection'?ownedCosmeticIds.includes(item.id):item.category===shopCategory)&&(!shopSearch.trim()||item.name.toLowerCase().includes(shopSearch.trim().toLowerCase()))).length} items</span></div>
             <div className="decoration-grid shop-catalog-grid">{SHOP_CATALOG.filter((item)=>(shopCategory==='collection'?ownedCosmeticIds.includes(item.id):item.category===shopCategory)&&(!shopSearch.trim()||item.name.toLowerCase().includes(shopSearch.trim().toLowerCase()))).map((item)=>{
               const owned=ownedCosmeticIds.includes(item.id); const equipped=equippedCosmetics[user?.id||'']?.[item.category]===item.id;
-              return <article className={'decoration-card shop-item-card shop-item-'+item.category+(equipped?' is-selected':'')} key={item.id}>
+              return <article className={'decoration-card shop-item-card shop-item-'+item.category+' shop-variant-'+Number(item.id.slice(-2))+(equipped?' is-selected':'')} key={item.id}>
                 <button type="button" className="shop-preview-button" onClick={()=>setDecoration(decoration===item.id?'':item.id)} aria-label={'Preview '+item.name}>
                   <div className={'decoration-preview decoration-'+item.id}><div className="shop-cosmetic-art">{item.category==='avatar-decorations'?<span className="shop-avatar-glyph">{item.symbol}</span>:item.category==='profile-effects'?<span className="shop-effect-orb">{item.symbol}</span>:item.category==='profile-frames'?<span className="shop-frame-art"><span>{item.symbol}</span></span>:item.category==='nameplates'?<span className="shop-nameplate-art">{displayName||guestName||'Your name'}</span>:<span className="shop-bundle-art">{item.bundleItems.map((id)=><i key={id}>{id.startsWith('avatar')?'✧':id.startsWith('profile-effect')?'◈':id.startsWith('profile-frame')?'▣':'Aa'}</i>)}</span>}</div>
                   <small>{item.name}</small></div>
@@ -972,10 +1040,15 @@ export default function Page() {
           <label className="form-label">Email<input required type="email" value={email} onChange={(e)=>setEmail(e.target.value)} placeholder="you@example.com" className="form-input"/></label>
           <label className="form-label">Password<input required minLength={8} type="password" value={password} onChange={(e)=>setPassword(e.target.value)} placeholder="At least 8 characters" className="form-input"/></label>
           {authMode==='sign-in'&&<button type="button" disabled={!!busy} onClick={sendPasswordReset} className="text-button">{busy==='reset'?'Sending reset link…':'Forgot password?'}</button>}
-          {authError&&<p className="auth-error" role="alert">{authError}</p>}
-          <button disabled={busy==='auth'} className="discord-primary full-width">{busy==='auth'?'Please wait…':authMode==='sign-up'?'Create account':'Sign in'}</button>
-          <button type="button" onClick={()=>{setAuthError('');setAuthMode(authMode==='sign-up'?'sign-in':'sign-up')}} className="auth-switch">{authMode==='sign-up'?'Already have an account? Sign in':'New to Bubble Chat? Create an account'}</button>
-          <button type="button" disabled={busy==='auth'} onClick={()=>{setGuestMode(true);setAuthError('')}} className="discord-secondary full-width">Continue as guest</button>
+          {authError&&<p className={signupAwaitingConfirmation?'auth-confirmation-message':'auth-error'} role={signupAwaitingConfirmation?'status':'alert'} aria-live="polite">{authError}</p>}
+          {signupAwaitingConfirmation&&<div className="auth-confirmation-actions">
+            <button type="button" disabled={!!busy} onClick={()=>void resendSignupConfirmation()} className="discord-secondary full-width">{busy==='resend-confirmation'?'Requesting email…':'Resend confirmation email'}</button>
+            <button type="button" disabled={!!busy} onClick={()=>{setAuthError('');setSignupAwaitingConfirmation(false);setAuthMode('sign-in')}} className="auth-switch">I confirmed my email — sign in</button>
+          </div>}
+          <button disabled={!!busy} className="discord-primary full-width">{busy==='auth'?'Please wait…':authMode==='sign-up'?'Create account':'Sign in'}</button>
+          <button type="button" onClick={()=>{setAuthError('');setSignupAwaitingConfirmation(false);setAuthMode(authMode==='sign-up'?'sign-in':'sign-up')}} className="auth-switch">{authMode==='sign-up'?'Already have an account? Sign in':'New to Bubble Chat? Create an account'}</button>
+          <div className="auth-alternative"><span>OR</span></div>
+          <button type="button" disabled={!!busy} onClick={()=>{setGuestMode(true);setAuthError('');setSignupAwaitingConfirmation(false)}} className="discord-secondary full-width">Continue as guest</button>
         </>}
       </form></div>}
     </main>
