@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type FormEvent } from 'react'
 import { createClient, type RealtimeChannel, type User } from '@supabase/supabase-js'
+import { ShopCosmeticArt } from '@/components/shop-cosmetic-art'
 import { Bell, Check, CircleUserRound, ChevronDown, ChevronRight, Compass, Copy, Crown, Folder, Hash, Home, ImagePlus, LayoutDashboard, Menu, MessageCircle, Palette, Plus, Search, Send, Server, Settings, ShieldCheck, ShoppingBag, Sparkles, Store, Trash2, UserPlus, Users, X } from 'lucide-react'
 
 type RoomMessage = { id: string; room_id: string; sender_id?: string | null; sender_name: string; body: string; channel_id?: string | null; parent_message_id?: string | null; reaction?: string | null; created_at: string }
@@ -928,10 +929,13 @@ export default function Page() {
                   {selectedCosmetic&&<button type="button" className="shop-studio-clear" onClick={()=>setDecoration('none')}>Clear preview</button>}
                 </div>
                 <div className={'shop-studio-profile '+(previewFrame?'has-frame':'')+(previewEffect?' has-effect':'')}>
+                  {previewEffect&&<div className="shop-studio-effect-layer"><ShopCosmeticArt category="profile-effects" index={Number(previewEffect.id.slice(-2))-1} name={previewEffect.name}/></div>}
+                  {previewFrame&&<div className="shop-studio-frame-layer"><ShopCosmeticArt category="profile-frames" index={Number(previewFrame.id.slice(-2))-1} name={previewFrame.name}/></div>}
                   <div className="shop-studio-cover"><span> BUBBLE CHAT MEMBER </span><Sparkles size={19}/></div>
                   <div className="shop-studio-identity">
-                    <div className={'shop-studio-avatar '+(previewDecoration?'has-decoration':'')}>{avatarUrl?<img src={avatarUrl} alt=""/>:previewName.slice(0,1).toUpperCase()}</div>
+                    <div className={'shop-studio-avatar '+(previewDecoration?'has-decoration':'')}>{avatarUrl?<img src={avatarUrl} alt=""/>:previewName.slice(0,1).toUpperCase()}{previewDecoration&&<ShopCosmeticArt category="avatar-decorations" index={Number(previewDecoration.id.slice(-2))-1} name={previewDecoration.name} className="shop-studio-avatar-art"/>}</div>
                     <div className="shop-studio-name">
+                      {previewNameplate&&<ShopCosmeticArt category="nameplates" index={Number(previewNameplate.id.slice(-2))-1} name={previewNameplate.name} className="shop-studio-nameplate-art"/>}
                       <strong className={previewNameplate?'has-nameplate':''}>{previewName}</strong>
                       <small>@{previewUsername}</small>
                     </div>
@@ -950,7 +954,7 @@ export default function Page() {
               const owned=ownedCosmeticIds.includes(item.id); const equipped=equippedCosmetics[user?.id||'']?.[item.category]===item.id;
               return <article className={'decoration-card shop-item-card shop-item-'+item.category+' shop-variant-'+Number(item.id.slice(-2))+(equipped?' is-selected':'')} key={item.id}>
                 <button type="button" className="shop-preview-button" onClick={()=>setDecoration(decoration===item.id?'':item.id)} aria-label={'Preview '+item.name}>
-                  <div className={'decoration-preview decoration-'+item.id}><div className="shop-cosmetic-art">{item.category==='avatar-decorations'?<span className="shop-avatar-glyph">{item.symbol}</span>:item.category==='profile-effects'?<span className="shop-effect-orb">{item.symbol}</span>:item.category==='profile-frames'?<span className="shop-frame-art"><span>{item.symbol}</span></span>:item.category==='nameplates'?<span className="shop-nameplate-art">{displayName||guestName||'Your name'}</span>:<span className="shop-bundle-art">{item.bundleItems.map((id)=><i key={id}>{id.startsWith('avatar')?'✧':id.startsWith('profile-effect')?'◈':id.startsWith('profile-frame')?'▣':'Aa'}</i>)}</span>}</div>
+                  <div className={'decoration-preview decoration-'+item.id}><ShopCosmeticArt category={item.category} index={Number(item.id.slice(-2))-1} name={item.name}/>
                   <small>{item.name}</small></div>
                 </button>
                 <div className="decoration-card-copy"><div className="shop-item-title"><strong>{item.name}</strong>{equipped&&<span className="shop-equipped-tag">Equipped</span>}{owned&&!equipped&&<span className="shop-owned-tag">Owned</span>}</div><p>{item.description}</p>
