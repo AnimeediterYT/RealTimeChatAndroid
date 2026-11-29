@@ -958,3 +958,63 @@ html,body{background:#0d1020;color:#e8eaf4}
 @keyframes cosmetic-sparkle{0%,100%{opacity:.55}50%{opacity:1;filter:drop-shadow(0 0 5px currentColor)}}
 @media(prefers-reduced-motion:reduce){.cosmetic-orbit,.cosmetic-effect-ribbons,.cosmetic-particles,.cosmetic-frame-sparkles,.shop-studio-profile.has-effect{animation:none!important}}
 @media(max-width:700px){.cosmetic-artwork{min-height:108px}.shop-studio-avatar-art{inset:-14px}}
+
+
+/* Cosmetic preview layering: effects sit above the card surface, below profile content. */
+.shop-studio-profile{isolation:isolate}
+.shop-studio-effect-layer{z-index:0;inset:0;mix-blend-mode:screen;opacity:.72}
+.shop-studio-effect-layer .cosmetic-artwork{min-height:0;height:100%;opacity:.8;background:transparent}
+.shop-studio-cover,.shop-studio-identity,.shop-studio-bio,.shop-studio-slots{position:relative;z-index:1}
+.shop-studio-frame-layer{z-index:4;pointer-events:none}
+.shop-studio-nameplate-art{z-index:0;opacity:1}
+.shop-studio-name strong.has-nameplate{z-index:1}
+.shop-studio-avatar{overflow:visible}
+.shop-studio-avatar>img{border-radius:18px}
+.shop-studio-avatar-art{z-index:3}
+.profile-edit-body{isolation:isolate;overflow:hidden;border-radius:0 0 12px 12px}
+.profile-edit-effect{position:absolute;inset:0;z-index:0;overflow:hidden;opacity:.55;mix-blend-mode:screen;pointer-events:none}
+.profile-edit-effect .cosmetic-artwork{height:100%;min-height:100%;background:transparent}
+.profile-edit-effect .cosmetic-artwork svg{width:100%;height:100%;max-height:none}
+.profile-edit-frame{position:absolute;inset:5px;z-index:4;overflow:hidden;border-radius:10px;pointer-events:none}
+.profile-edit-frame .cosmetic-artwork{height:100%;min-height:100%;background:transparent}
+.profile-edit-frame .cosmetic-artwork svg{width:100%;height:100%;max-height:none}
+.profile-edit-body>:not(.profile-edit-effect):not(.profile-edit-frame){position:relative;z-index:1}
+.profile-edit-avatar{position:relative;overflow:visible;isolation:isolate;z-index:2}
+.profile-edit-avatar>img{border-radius:50%}
+.profile-edit-avatar-art{position:absolute;inset:-17px;z-index:4;min-height:0;overflow:visible;pointer-events:none}
+.profile-edit-avatar-art svg{width:100%;height:100%;max-height:none;overflow:visible}
+.profile-cosmetic-preview{position:relative;z-index:2}
+.profile-edit-nameplate{position:relative;display:grid;justify-items:start;isolation:isolate}
+.profile-edit-nameplate>.cosmetic-artwork{position:absolute;inset:-17px -24px -8px;z-index:-1;min-height:0;opacity:1;pointer-events:none}
+.profile-edit-nameplate>.cosmetic-artwork svg{width:100%;height:100%;max-height:none}
+.profile-edit-nameplate strong{position:relative;z-index:1}
+.profile-mini{position:relative;isolation:isolate;overflow:hidden}
+.profile-mini-effect{position:absolute;inset:0;z-index:0;opacity:.45;mix-blend-mode:screen;pointer-events:none}
+.profile-mini-effect .cosmetic-artwork{height:100%;min-height:100%;background:transparent}
+.profile-mini-effect .cosmetic-artwork svg{width:100%;height:100%;max-height:none}
+.profile-mini>:not(.profile-mini-effect){position:relative;z-index:1}
+.avatar-profile{position:relative;overflow:visible;isolation:isolate}
+.avatar-profile>img{border-radius:50%}
+.profile-mini-avatar-art{position:absolute;inset:-13px;z-index:4;min-height:0;overflow:visible;pointer-events:none}
+.profile-mini-avatar-art svg{width:100%;height:100%;max-height:none;overflow:visible}
+.profile-mini-nameplate{position:relative;display:grid;justify-items:start;isolation:isolate}
+.profile-mini-nameplate>.cosmetic-artwork{position:absolute;inset:-15px -22px -8px;z-index:0;min-height:0;pointer-events:none}
+.profile-mini-nameplate>.cosmetic-artwork svg{width:100%;height:100%;max-height:none}
+.profile-mini-nameplate strong{position:relative;z-index:1}
+.shop-studio-profile.has-effect{animation:none}
+.cosmetic-artwork{--cosmetic-accent:#bca7ff;filter:drop-shadow(0 0 5px color-mix(in srgb,var(--cosmetic-accent) 28%,transparent))}
+.cosmetic-artwork svg{overflow:visible}
+.cosmetic-orbit{animation:cosmetic-orbit 9s linear infinite}
+.cosmetic-effect-ribbons{animation:cosmetic-ribbon-drift 4.8s ease-in-out infinite alternate}
+.cosmetic-effect-rings{transform-origin:160px 94px;animation:cosmetic-ring-breathe 5s ease-in-out infinite}
+.cosmetic-particles{animation:cosmetic-particle-float 2.8s ease-in-out infinite}
+.cosmetic-frame-sparkles{animation:cosmetic-sparkle 1.8s ease-in-out infinite}
+.cosmetic-bundle-cards{transform-origin:160px 95px;animation:cosmetic-bundle-float 4s ease-in-out infinite}
+.cosmetic-artwork-profile-effects .cosmetic-effect-ribbons{stroke-dasharray:16 8;animation:cosmetic-ribbon-dash 8s linear infinite,cosmetic-ribbon-drift 4.8s ease-in-out infinite alternate}
+.shop-studio-effect-layer .cosmetic-effect-rings,.profile-edit-effect .cosmetic-effect-rings,.profile-mini-effect .cosmetic-effect-rings{animation-duration:3.5s}
+@keyframes cosmetic-ring-breathe{0%,100%{transform:scale(.92) rotate(0deg);opacity:.55}50%{transform:scale(1.08) rotate(12deg);opacity:1}}
+@keyframes cosmetic-ribbon-dash{to{stroke-dashoffset:-240}}
+@keyframes cosmetic-bundle-float{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-5px) rotate(1deg)}}
+@media(prefers-reduced-motion:reduce){
+ .cosmetic-orbit,.cosmetic-effect-ribbons,.cosmetic-effect-rings,.cosmetic-particles,.cosmetic-frame-sparkles,.cosmetic-bundle-cards{animation:none!important}
+}
