@@ -23,7 +23,7 @@ async function signUp(page: Page, user: QaUser) {
   await page.getByLabel('Email').fill(user.email)
   await page.getByLabel('Password').fill(user.password)
   await page.getByRole('button', { name: 'Create account', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Make a place to belong.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Make a place to belong.', exact: true })).toBeVisible()
 }
 
 async function signIn(page: Page, user: QaUser) {
@@ -34,7 +34,7 @@ async function signIn(page: Page, user: QaUser) {
   await page.getByLabel('Email').fill(user.email)
   await page.getByLabel('Password').fill(user.password)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Make a place to belong.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Make a place to belong.', exact: true })).toBeVisible()
 }
 
 async function auditMobileScreen(page: Page, info: TestInfo, name: string) {
@@ -87,25 +87,25 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
 
   // Core bottom navigation and empty states.
   await page.locator('.mobile-nav').getByRole('button', { name: 'Messages' }).click()
-  await expect(page.getByRole('heading', { name: 'Good conversations start here.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Good conversations start here.', exact: true })).toBeVisible()
   await auditMobileScreen(page, info, '02-messages')
 
   await page.locator('.mobile-nav').getByRole('button', { name: 'Inbox' }).click()
-  await expect(page.getByRole('heading', { name: 'Inbox' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible()
   await auditMobileScreen(page, info, '03-inbox')
 
   await page.locator('.mobile-nav').getByRole('button', { name: 'Friends' }).click()
-  await expect(page.getByRole('heading', { name: 'Friends' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Friends', exact: true })).toBeVisible()
   await auditMobileScreen(page, info, '04-friends')
 
   // Discover and requests are in the mobile navigation drawer.
   await openDrawerItem(page, 'Discover')
-  await expect(page.getByRole('heading', { name: 'Discover' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Discover', exact: true })).toBeVisible()
   await auditMobileScreen(page, info, '05-discover')
 
   // Full cosmetic catalogue, collection, equipment and live profile studio.
   await page.locator('.mobile-nav').getByRole('button', { name: 'Shop' }).click()
-  await expect(page.getByRole('heading', { name: 'Your collection, your identity.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your collection, your identity.', exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Live profile preview' })).toBeVisible()
 
   const categories = [
@@ -146,11 +146,11 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
 
   // Profile editing and notification preferences.
   await page.locator('.mobile-nav').getByRole('button', { name: 'Settings' }).click()
-  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
   await auditMobileScreen(page, info, '06-settings')
 
   await page.getByRole('button', { name: /Profile customisation/i }).click()
-  await expect(page.getByRole('heading', { name: 'Profile and settings' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Profile and settings', exact: true })).toBeVisible()
   await expect(page.locator('.profile-edit-effect')).toBeVisible()
   await expect(page.locator('.profile-edit-frame')).toBeVisible()
   await expect(page.locator('.profile-edit-avatar-art')).toBeVisible()
@@ -244,7 +244,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
 
   await peer.reload()
   await openDrawerItem(peer, 'Requests')
-  await expect(peer.getByRole('heading', { name: 'Friend requests' })).toBeVisible()
+  await expect(peer.getByRole('heading', { name: 'Friend requests', exact: true })).toBeVisible()
   await peer.getByRole('button', { name: 'Accept' }).click()
 
   await page.reload()
@@ -277,7 +277,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await page.getByRole('button', { name: 'Continue as guest' }).click()
   await page.getByLabel('Guest display name').fill('QA Guest')
   await page.getByRole('button', { name: 'Start guest session' }).click()
-  await expect(page.getByRole('heading', { name: 'Make a place to belong.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Make a place to belong.', exact: true })).toBeVisible()
   await page.locator('.mobile-nav').getByRole('button', { name: 'Friends' }).click()
   await expect(page.getByText(/Friend features require a registered account/)).toBeVisible()
   await page.locator('.mobile-nav').getByRole('button', { name: 'Shop' }).click()
