@@ -15,21 +15,21 @@ export default async function globalSetup() {
   })
   const runId = randomUUID().replace(/-/g, '').slice(0, 10)
   const password = `BubbleQA!${randomUUID().slice(0, 12)}`
-  const users = []
+  const users: Array<{ id: string; email: string; password: string; username: string; displayName: string; project: string }> = []
 
   for (const project of ['android', 'iphone']) {
     for (const role of ['alice', 'bob']) {
       const username = `qa_${role}_${project}_${runId}`
       const email = `${username}@bubble.local`
       const { data, error } = await admin.auth.admin.createUser({
-      email,
-      password,
-      email_confirm: true,
-      user_metadata: {
-        username,
-        display_name: `QA ${role === 'alice' ? 'Alice' : 'Bob'}`,
-      },
-    })
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: {
+          username,
+          display_name: `QA ${role === 'alice' ? 'Alice' : 'Bob'}`,
+        },
+      })
 
       if (error || !data.user) {
         throw new Error(`Could not provision local QA account ${role}: ${error?.message || 'no user returned'}`)
