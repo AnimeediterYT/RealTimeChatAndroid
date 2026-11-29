@@ -67,10 +67,12 @@ select is((select count(*)::int from public.user_cosmetic_equipment
   where user_id='10000000-0000-4000-8000-000000000014'),1,
   'other account cannot remove equipped cosmetics');
 
+reset role;
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,
   raw_app_meta_data,raw_user_meta_data,created_at,updated_at,is_anonymous)
 values ('10000000-0000-4000-8000-000000000016','authenticated','authenticated',null,'',now(),
   '{"provider":"anonymous","providers":["anonymous"]}','{}',now(),now(),true);
+set local role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000016',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000016","role":"authenticated","is_anonymous":true}',true);
 select throws_ok(
