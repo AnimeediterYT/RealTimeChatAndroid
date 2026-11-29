@@ -49,9 +49,9 @@ export default function Page() {
   const [authReady, setAuthReady] = useState(!supabase)
   const [authMode, setAuthMode] = useState<'sign-in' | 'sign-up'>('sign-up')
   const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [displayName, setDisplayName] = useState(''); const [username, setUsername] = useState(''); const [bio, setBio] = useState(''); const [avatarUrl, setAvatarUrl] = useState(''); const [guestName, setGuestName] = useState(''); const [guestMode, setGuestMode] = useState(false); const [authError, setAuthError] = useState(''); const [signupAwaitingConfirmation, setSignupAwaitingConfirmation] = useState(false); const [busy, setBusy] = useState('')
-  const [room, setRoom] = useState(''); const [roomInput, setRoomInput] = useState(''); const [roomOpen, setRoomOpen] = useState(false); const [savedRooms, setSavedRooms] = useState<string[]>([]); const [roomFolders, setRoomFolders] = useState<Record<string,string>>({}); const [roomFolderNames, setRoomFolderNames] = useState<string[]>([]); const [newRoomFolderName, setNewRoomFolderName] = useState(''); const [collapsedRoomFolders, setCollapsedRoomFolders] = useState<string[]>([]); const [roomUnreadCounts, setRoomUnreadCounts] = useState<Record<string, number>>({}); const [roomText, setRoomText] = useState(''); const [mentionQuery, setMentionQuery] = useState<string | null>(null); const [roomMessages, setRoomMessages] = useState<RoomMessage[]>([]); const [roomLoading, setRoomLoading] = useState(false); const [roomError, setRoomError] = useState(''); const [copied, setCopied] = useState(false)
+  const [room, setRoom] = useState(''); const [roomInput, setRoomInput] = useState(''); const [roomOpen, setRoomOpen] = useState(false); const [savedRooms, setSavedRooms] = useState<string[]>([]); const [roomFolders, setRoomFolders] = useState<Record<string,string>>({}); const [roomFolderNames, setRoomFolderNames] = useState<string[]>([]); const [newRoomFolderName, setNewRoomFolderName] = useState(''); const [collapsedRoomFolders, setCollapsedRoomFolders] = useState<string[]>([]); const [roomUnreadCounts, setRoomUnreadCounts] = useState<Record<string, number>>({}); const [roomText, setRoomText] = useState(''); const [mentionQuery, setMentionQuery] = useState<string | null>(null); const [roomMessages, setRoomMessages] = useState<RoomMessage[]>([]); const [roomLoading, setRoomLoading] = useState(false); const [hasOlderRoomMessages, setHasOlderRoomMessages] = useState(false); const [loadingOlderRoomMessages, setLoadingOlderRoomMessages] = useState(false); const [roomError, setRoomError] = useState(''); const [copied, setCopied] = useState(false)
   const [profiles, setProfiles] = useState<Profile[]>([]); const [requests, setRequests] = useState<FriendRequest[]>([]); const [friendships, setFriendships] = useState<Friendship[]>([]); const [notifications, setNotifications] = useState<NotificationItem[]>([]); const [notificationPreferences, setNotificationPreferences] = useState<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFERENCES); const [blockedUsers, setBlockedUsers] = useState<string[]>([]); const [search, setSearch] = useState(''); const [socialLoading, setSocialLoading] = useState(false); const [socialError, setSocialError] = useState('')
-  const [conversation, setConversation] = useState<PrivateConversation | null>(null); const [conversations, setConversations] = useState<PrivateConversation[]>([]); const [privateMessages, setPrivateMessages] = useState<PrivateMessage[]>([]); const [privateText, setPrivateText] = useState('')
+  const [conversation, setConversation] = useState<PrivateConversation | null>(null); const [conversations, setConversations] = useState<PrivateConversation[]>([]); const [privateMessages, setPrivateMessages] = useState<PrivateMessage[]>([]); const [privateText, setPrivateText] = useState(''); const [hasOlderPrivateMessages, setHasOlderPrivateMessages] = useState(false); const [loadingOlderPrivateMessages, setLoadingOlderPrivateMessages] = useState(false)
   const [activeView, setActiveView] = useState<'servers' | 'chat' | 'inbox' | 'friends' | 'requests' | 'discover' | 'profile' | 'shop' | 'settings'>('servers'); const [roomMembers, setRoomMembers] = useState<RoomMember[]>([]); const [roomChannels, setRoomChannels] = useState<RoomChannel[]>([]); const [activeChannelId, setActiveChannelId] = useState(''); const [roomMemberRoles, setRoomMemberRoles] = useState<Record<string,string>>({}); const [newChannelName, setNewChannelName] = useState(''); const [roomAttachments, setRoomAttachments] = useState<Record<string, RoomAttachment[]>>({})
   const [channelsCollapsed, setChannelsCollapsed] = useState(false); const [onlineRoomUsers, setOnlineRoomUsers] = useState<string[]>([]); const [replyingTo, setReplyingTo] = useState<RoomMessage | null>(null); const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false); const [messageSearchOpen, setMessageSearchOpen] = useState(false); const [messageSearch, setMessageSearch] = useState('')
   const [decoration, setDecoration] = useState('none'); const [shopCategory, setShopCategory] = useState('avatar-decorations'); const [shopSearch, setShopSearch] = useState(''); const [ownedCosmeticIds, setOwnedCosmeticIds] = useState<string[]>([]); const [equippedCosmetics, setEquippedCosmetics] = useState<Record<string, Record<string, string>>>({}); const [roomReactions, setRoomReactions] = useState<MessageReaction[]>([]); const [privateReactions, setPrivateReactions] = useState<MessageReaction[]>([]); const [emojiPicker, setEmojiPicker] = useState<'room' | 'private' | null>(null); const [reactionTarget, setReactionTarget] = useState<{ messageId: string; kind: 'room' | 'private' } | null>(null); const [deviceMode, setDeviceMode] = useState<'mobile' | 'tablet' | 'desktop'>('desktop')
@@ -438,7 +438,7 @@ export default function Page() {
     let active = true
     setRoomLoading(true); setRoomError(''); setRoomMessages([]); setRoomReactions([])
     setRoomAttachments({})
-    const messagesQuery = supabase.from('chat_messages').select('id,room_id,sender_id,sender_name,body,channel_id,parent_message_id,reaction,created_at').eq('room_id',room).order('created_at')
+    const messagesQuery = supabase.from('chat_messages').select('id,room_id,sender_id,sender_name,body,channel_id,parent_message_id,reaction,created_at') .eq('room_id',room).order('created_at',{ascending:false}).limit(50)
     if (activeChannelId) messagesQuery.eq('channel_id',activeChannelId)
     Promise.all([
       messagesQuery,
@@ -449,8 +449,9 @@ export default function Page() {
       if (!active) return
       if (messages.error) setRoomError('Could not load room messages.')
       else {
-        const rows=(messages.data||[]) as RoomMessage[]
+        const rows=((messages.data||[]) as RoomMessage[]).reverse()
         setRoomMessages(rows)
+        setHasOlderRoomMessages((messages.data||[]).length===50)
         if(rows.length){
           const [reactions,attachments]=await Promise.all([
             supabase.from('chat_message_reactions').select('id,message_id,user_id,emoji').in('message_id',rows.map((m)=>m.id)),
@@ -484,12 +485,47 @@ export default function Page() {
     if (!conversation || !supabase) return
     let active = true
     setPrivateMessages([]); setPrivateReactions([])
-    supabase.from('private_messages').select('id,conversation_id,sender_id,body,created_at').eq('conversation_id', conversation.id).order('created_at').then(async ({ data }) => { if (active) {const rows=(data||[]) as PrivateMessage[];setPrivateMessages(rows);if(rows.length){const {data:reactions}=await supabase.from('private_message_reactions').select('id,message_id,user_id,emoji,conversation_id').eq('conversation_id',conversation.id);if(active)setPrivateReactions((reactions||[]) as MessageReaction[])}} })
+    supabase.from('private_messages').select('id,conversation_id,sender_id,body,created_at').eq('conversation_id', conversation.id).order('created_at',{ascending:false}).limit(50).then(async ({ data }) => { if (active) {const rows=((data||[]) as PrivateMessage[]).reverse();setPrivateMessages(rows);setHasOlderPrivateMessages((data||[]).length===50);if(rows.length){const {data:reactions}=await supabase.from('private_message_reactions').select('id,message_id,user_id,emoji,conversation_id').eq('conversation_id',conversation.id);if(active)setPrivateReactions((reactions||[]) as MessageReaction[])}} })
     let hasConnected = false
     const channel = supabase.channel(`private:${conversation.id}`).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'private_messages', filter: `conversation_id=eq.${conversation.id}` }, (payload) => setPrivateMessages((prev) => mergeById(prev, [payload.new as PrivateMessage]))).on('postgres_changes',{event:'*',schema:'public',table:'private_message_reactions',filter:`conversation_id=eq.${conversation.id}`},(payload)=>setPrivateReactions((prev)=>payload.eventType==='DELETE'?prev.filter((r)=>r.id!==(payload.old as MessageReaction).id):mergeById(prev,[payload.new as MessageReaction]))).subscribe((status)=>{if(status==='SUBSCRIBED'){if(hasConnected){void supabase.from('private_messages').select('id,conversation_id,sender_id,body,created_at').eq('conversation_id',conversation.id).order('created_at').then(({data,error})=>{if(active&&!error&&data)setPrivateMessages((previous)=>mergeById(previous,data as PrivateMessage[]))})}hasConnected=true}})
     privateChannel.current = channel
     return () => { active = false; supabase.removeChannel(channel); privateChannel.current = null }
   }, [conversation])
+
+  const loadOlderRoomMessages = async () => {
+    if(!supabase||!room||!roomMessages.length||!hasOlderRoomMessages||loadingOlderRoomMessages)return
+    setLoadingOlderRoomMessages(true)
+    const oldest=roomMessages[0]
+    let query=supabase.from('chat_messages').select('id,room_id,sender_id,sender_name,body,channel_id,parent_message_id,reaction,created_at').eq('room_id',room).lt('created_at',oldest.created_at).order('created_at',{ascending:false}).limit(50)
+    if(activeChannelId)query=query.eq('channel_id',activeChannelId)
+    const {data,error}=await query
+    if(error)setRoomError('Could not load older messages. Please retry.')
+    else {
+      const older=((data||[]) as RoomMessage[]).reverse()
+      setRoomMessages((previous)=>mergeById(older,previous))
+      setHasOlderRoomMessages((data||[]).length===50)
+      if(older.length){
+        const [reactions,attachments]=await Promise.all([
+          supabase.from('chat_message_reactions').select('id,message_id,user_id,emoji').in('message_id',older.map((message)=>message.id)),
+          supabase.from('chat_message_attachments').select('id,message_id,room_id,storage_path,file_name,mime_type,size_bytes').in('message_id',older.map((message)=>message.id))
+        ])
+        setRoomReactions((previous)=>mergeById(previous,(reactions.data||[]) as MessageReaction[]))
+        const grouped:Record<string,RoomAttachment[]>={}
+        for(const item of (attachments.data||[]) as RoomAttachment[]){grouped[item.message_id]||=[];grouped[item.message_id].push(item)}
+        setRoomAttachments((previous)=>({...previous,...grouped}))
+      }
+    }
+    setLoadingOlderRoomMessages(false)
+  }
+  const loadOlderPrivateMessages = async () => {
+    if(!supabase||!conversation||!privateMessages.length||!hasOlderPrivateMessages||loadingOlderPrivateMessages)return
+    setLoadingOlderPrivateMessages(true)
+    const oldest=privateMessages[0]
+    const {data,error}=await supabase.from('private_messages').select('id,conversation_id,sender_id,body,created_at').eq('conversation_id',conversation.id).lt('created_at',oldest.created_at).order('created_at',{ascending:false}).limit(50)
+    if(error)setAuthError('Could not load older private messages. Please retry.')
+    else {setPrivateMessages((previous)=>mergeById(((data||[]) as PrivateMessage[]).reverse(),previous));setHasOlderPrivateMessages((data||[]).length===50)}
+    setLoadingOlderPrivateMessages(false)
+  }
 
   const friends = useMemo(() => user ? profiles.filter((p) => friendships.some((f) => (f.user_a === user.id && f.user_b === p.id) || (f.user_b === user.id && f.user_a === p.id))) : [], [profiles, friendships, user])
   const toggleReaction = async (messageId: string, emoji: string, kind: 'room' | 'private') => {
@@ -987,6 +1023,7 @@ export default function Page() {
                 <div className="conversation-banner"><div><p className="eyebrow">TEXT CHANNEL · ROOM {room}</p><h1><Hash size={24}/> general</h1><p>A shared conversation for everyone in this room.</p></div><div className="room-header-tools"><button className="discord-secondary" onClick={()=>{navigator.clipboard.writeText(window.location.origin+'?room='+room);setCopied(true);window.setTimeout(()=>setCopied(false),1200)}}><Copy size={16}/>{copied?'Copied':'Copy invite link'}</button></div></div>
                 {messageSearchOpen&&<label className="message-search"><Search size={16}/><input autoFocus value={messageSearch} onChange={(event)=>setMessageSearch(event.target.value)} placeholder="Search this conversation" aria-label="Search this conversation"/><button type="button" onClick={()=>{setMessageSearch('');setMessageSearchOpen(false)}} aria-label="Close message search"><X size={16}/></button></label>}
                 <div className="message-feed" aria-live="polite">
+                  {hasOlderRoomMessages&&<button type="button" className="discord-secondary" onClick={()=>void loadOlderRoomMessages()} disabled={loadingOlderRoomMessages}>{loadingOlderRoomMessages?'Loading older messages…':'Load older messages'}</button>}
                   {roomLoading&&<p className="feed-empty">Loading messages…</p>}
                   {!roomLoading&&roomMessages.length===0&&<div className="feed-empty"><span className="empty-icon"><Hash size={28}/></span><h2>This is the beginning of the room.</h2><p>Send the first message to get the conversation started.</p></div>}
                   {!roomLoading&&roomMessages.length>0&&roomMessages.filter((message)=>!messageSearch.trim()||message.body.toLowerCase().includes(messageSearch.trim().toLowerCase())).length===0&&<p className="feed-empty">No messages match this search.</p>}
@@ -997,6 +1034,7 @@ export default function Page() {
               </>:conversation?<>
                 <div className="conversation-banner compact"><div className="profile-heading"><span className="avatar-large">{other?.avatar_url?<img src={other.avatar_url} alt=""/>:(other?.display_name||'?').slice(0,1).toUpperCase()}</span><div><h1>{other?.display_name||'Private conversation'}</h1><p>@{other?.username||'member'} · Private messages</p></div></div><div className="conversation-actions"><button className="discord-secondary" onClick={()=>setActiveView('friends')}><Users size={16}/> Friends</button><button className="discord-danger" disabled={!!busy} onClick={()=>toggleBlockUser(otherId)}>{blockedUsers.includes(otherId)?'Unblock':'Block'}</button></div></div>
                 <div className="message-feed" aria-live="polite">
+                  {hasOlderPrivateMessages&&<button type="button" className="discord-secondary" onClick={()=>void loadOlderPrivateMessages()} disabled={loadingOlderPrivateMessages}>{loadingOlderPrivateMessages?'Loading older messages…':'Load older messages'}</button>}
                   {privateMessages.length===0&&<div className="feed-empty"><span className="empty-icon"><MessageCircle size={28}/></span><h2>This is the beginning of your conversation.</h2><p>Messages are visible to the two conversation members.</p></div>}
                   {privateMessages.map((m)=><article key={m.id} className="message-row"><div className="message-avatar">{m.sender_id===user?.id?(displayName||'Y').slice(0,1).toUpperCase():(other?.display_name||'F').slice(0,1).toUpperCase()}</div><div className="message-body"><div className="message-meta"><strong>{m.sender_id===user?.id?'You':other?.display_name||'Friend'}</strong><time>{new Date(m.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</time></div><p>{m.body}</p>{renderReactions(m.id,'private')}</div></article>)}
                 </div>
