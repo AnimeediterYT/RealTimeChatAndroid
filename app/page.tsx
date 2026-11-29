@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createClient, type RealtimeChannel, type User } from '@supabase/supabase-js'
-import { Bell, Check, CircleUserRound, ChevronDown, ChevronRight, Compass, Copy, Crown, Hash, Home, ImagePlus, LayoutDashboard, Menu, MessageCircle, Palette, Plus, Search, Send, Server, Settings, ShieldCheck, ShoppingBag, Sparkles, Store, UserPlus, Users, X } from 'lucide-react'
+import { Bell, Check, CircleUserRound, ChevronDown, ChevronRight, Compass, Copy, Crown, Folder, Hash, Home, ImagePlus, LayoutDashboard, Menu, MessageCircle, Palette, Plus, Search, Send, Server, Settings, ShieldCheck, ShoppingBag, Sparkles, Store, UserPlus, Users, X } from 'lucide-react'
 
 type RoomMessage = { id: string; room_id: string; sender_id?: string | null; sender_name: string; body: string; channel_id?: string | null; parent_message_id?: string | null; reaction?: string | null; created_at: string }
 type NotificationItem = { id: string; actor_id: string | null; kind: string; title: string; body: string; href: string | null; created_at: string; read_at: string | null }
@@ -48,7 +48,7 @@ export default function Page() {
   const [authReady, setAuthReady] = useState(!supabase)
   const [authMode, setAuthMode] = useState<'sign-in' | 'sign-up'>('sign-up')
   const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [displayName, setDisplayName] = useState(''); const [username, setUsername] = useState(''); const [bio, setBio] = useState(''); const [avatarUrl, setAvatarUrl] = useState(''); const [guestName, setGuestName] = useState(''); const [guestMode, setGuestMode] = useState(false); const [authError, setAuthError] = useState(''); const [busy, setBusy] = useState('')
-  const [room, setRoom] = useState(''); const [roomInput, setRoomInput] = useState(''); const [roomOpen, setRoomOpen] = useState(false); const [savedRooms, setSavedRooms] = useState<string[]>([]); const [roomUnreadCounts, setRoomUnreadCounts] = useState<Record<string, number>>({}); const [roomText, setRoomText] = useState(''); const [mentionQuery, setMentionQuery] = useState<string | null>(null); const [roomMessages, setRoomMessages] = useState<RoomMessage[]>([]); const [roomLoading, setRoomLoading] = useState(false); const [roomError, setRoomError] = useState(''); const [copied, setCopied] = useState(false)
+  const [room, setRoom] = useState(''); const [roomInput, setRoomInput] = useState(''); const [roomOpen, setRoomOpen] = useState(false); const [savedRooms, setSavedRooms] = useState<string[]>([]); const [roomFolders, setRoomFolders] = useState<Record<string,string>>({}); const [roomFolderNames, setRoomFolderNames] = useState<string[]>([]); const [newRoomFolderName, setNewRoomFolderName] = useState(''); const [collapsedRoomFolders, setCollapsedRoomFolders] = useState<string[]>([]); const [roomUnreadCounts, setRoomUnreadCounts] = useState<Record<string, number>>({}); const [roomText, setRoomText] = useState(''); const [mentionQuery, setMentionQuery] = useState<string | null>(null); const [roomMessages, setRoomMessages] = useState<RoomMessage[]>([]); const [roomLoading, setRoomLoading] = useState(false); const [roomError, setRoomError] = useState(''); const [copied, setCopied] = useState(false)
   const [profiles, setProfiles] = useState<Profile[]>([]); const [requests, setRequests] = useState<FriendRequest[]>([]); const [friendships, setFriendships] = useState<Friendship[]>([]); const [notifications, setNotifications] = useState<NotificationItem[]>([]); const [notificationPreferences, setNotificationPreferences] = useState<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFERENCES); const [blockedUsers, setBlockedUsers] = useState<string[]>([]); const [search, setSearch] = useState(''); const [socialLoading, setSocialLoading] = useState(false); const [socialError, setSocialError] = useState('')
   const [conversation, setConversation] = useState<PrivateConversation | null>(null); const [conversations, setConversations] = useState<PrivateConversation[]>([]); const [privateMessages, setPrivateMessages] = useState<PrivateMessage[]>([]); const [privateText, setPrivateText] = useState('')
   const [activeView, setActiveView] = useState<'servers' | 'chat' | 'inbox' | 'friends' | 'requests' | 'discover' | 'profile' | 'shop' | 'settings'>('servers'); const [roomMembers, setRoomMembers] = useState<RoomMember[]>([]); const [roomChannels, setRoomChannels] = useState<RoomChannel[]>([]); const [activeChannelId, setActiveChannelId] = useState(''); const [roomMemberRoles, setRoomMemberRoles] = useState<Record<string,string>>({}); const [newChannelName, setNewChannelName] = useState(''); const [roomAttachments, setRoomAttachments] = useState<Record<string, RoomAttachment[]>>({})
@@ -64,6 +64,40 @@ export default function Page() {
     try { localStorage.setItem(SAVED_ROOMS_STORAGE_KEY, JSON.stringify(next)); localStorage.removeItem(LEGACY_SAVED_ROOMS_STORAGE_KEY) } catch {}
     setSavedRooms(next)
   }, [])
+
+
+
+  useEffect(() => {
+    try {
+      const parsedAssignments = JSON.parse(localStorage.getItem('bubble_room_folders:v1') || '{}')
+      const parsedNames = JSON.parse(localStorage.getItem('bubble_room_folder_names:v1') || '[]')
+      if (parsedAssignments && typeof parsedAssignments === 'object' && !Array.isArray(parsedAssignments)) {
+        const validAssignments = Object.fromEntries(Object.entries(parsedAssignments).filter(([code, folder]) => /^[A-Z0-9]{6}$/.test(code) && typeof folder === 'string' && folder.trim().length > 0)) as Record<string,string>
+        setRoomFolders(validAssignments)
+      }
+      if (Array.isArray(parsedNames)) setRoomFolderNames(Array.from(new Set(parsedNames.filter((name): name is string => typeof name === 'string').map((name) => name.trim()).filter((name) => name.length > 0 && name.length <= 24))).slice(0,12))
+    } catch {}
+  }, [])
+
+  const createRoomFolder = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const name = newRoomFolderName.trim().replace(/\\s+/g, ' ').slice(0,24)
+    if (!name || roomFolderNames.some((folder) => folder.toLowerCase() === name.toLowerCase()) || roomFolderNames.length >= 12) return
+    const next = [...roomFolderNames, name]
+    setRoomFolderNames(next)
+    try { localStorage.setItem('bubble_room_folder_names:v1', JSON.stringify(next)) } catch {}
+    setNewRoomFolderName('')
+  }
+
+  const assignRoomFolder = (code: string, folder: string) => {
+    setRoomFolders((previous) => {
+      const next = { ...previous }
+      if (folder) next[code] = folder
+      else delete next[code]
+      try { localStorage.setItem('bubble_room_folders:v1', JSON.stringify(next)) } catch {}
+      return next
+    })
+  }
 
   const roomChannel = useRef<RealtimeChannel | null>(null); const privateChannel = useRef<RealtimeChannel | null>(null)
 
@@ -682,7 +716,11 @@ export default function Page() {
         </div>
         <div className="sidebar-section room-section">
           <div className="sidebar-heading-row"><p className="sidebar-heading">Server channels</p><button aria-label="Create a server" onClick={createRoom}><Plus size={16}/></button></div>
-          {savedRooms.length>0&&<div className="saved-room-list" aria-label="Your recent rooms">{savedRooms.map((savedRoom)=><button key={savedRoom} className={'sidebar-link '+(room===savedRoom&&activeView==='chat'?'selected':'')} onClick={()=>openSavedRoom(savedRoom)}><Hash size={16}/> {savedRoom} {(roomUnreadCounts[savedRoom]||0)>0&&<span className="room-unread-badge">{roomUnreadCounts[savedRoom]>99?'99+':roomUnreadCounts[savedRoom]}</span>}<span className="channel-topic-hint">{room===savedRoom?'Current':'Open'}</span></button>)}</div>}
+          {savedRooms.length>0&&<div className="saved-room-list" aria-label="Your saved communities">
+            <div className="saved-room-folder"><div className="saved-room-folder-heading"><Folder size={14}/> Unfiled</div>{savedRooms.filter((savedRoom)=>!roomFolders[savedRoom]||!roomFolderNames.includes(roomFolders[savedRoom])).map((savedRoom)=><div className="saved-room-entry" key="savedRoom"><button className={'sidebar-link '+(room===savedRoom&&activeView==='chat'?'selected':'')} onClick={()=>openSavedRoom(savedRoom)}><Hash size={16}/> {savedRoom} {(roomUnreadCounts[savedRoom]||0)>0&&<span className="room-unread-badge">{roomUnreadCounts[savedRoom]>99?'99+':roomUnreadCounts[savedRoom]}</span>}<span className="channel-topic-hint">{room===savedRoom?'Current':'Open'}</span></button><select aria-label={'Move '+savedRoom+' to folder'} value={roomFolders[savedRoom]||''} onChange={(event)=>assignRoomFolder(savedRoom,event.target.value)}><option value="">Unfiled</option>{roomFolderNames.map((folder)=><option key={folder} value={folder}>{folder}</option>)}</select></div>)}</div>
+            {roomFolderNames.map((folder)=><div className="saved-room-folder" key={folder}><button type="button" className="saved-room-folder-heading saved-room-folder-toggle" aria-expanded={!collapsedRoomFolders.includes(folder)} onClick={()=>setCollapsedRoomFolders((previous)=>previous.includes(folder)?previous.filter((item)=>item!==folder):[...previous,folder])}><Folder size={14}/>{folder}<span>{savedRooms.filter((savedRoom)=>roomFolders[savedRoom]===folder).length}</span><ChevronDown className={collapsedRoomFolders.includes(folder)?'is-collapsed':''} size={13}/></button>{!collapsedRoomFolders.includes(folder)&&savedRooms.filter((savedRoom)=>roomFolders[savedRoom]===folder).map((savedRoom)=><div className="saved-room-entry" key="savedRoom"><button className={'sidebar-link '+(room===savedRoom&&activeView==='chat'?'selected':'')} onClick={()=>openSavedRoom(savedRoom)}><Hash size={16}/> {savedRoom} {(roomUnreadCounts[savedRoom]||0)>0&&<span className="room-unread-badge">{roomUnreadCounts[savedRoom]>99?'99+':roomUnreadCounts[savedRoom]}</span>}<span className="channel-topic-hint">{room===savedRoom?'Current':'Open'}</span></button><select aria-label={'Move '+savedRoom+' to folder'} value={roomFolders[savedRoom]||''} onChange={(event)=>assignRoomFolder(savedRoom,event.target.value)}><option value="">Unfiled</option>{roomFolderNames.map((folder)=><option key={folder} value={folder}>{folder}</option>)}</select></div>)}</div>)}
+          </div>}
+          <form className="room-folder-create" onSubmit={createRoomFolder}><input aria-label="New folder name" placeholder="New folder…" maxLength={24} value={newRoomFolderName} onChange={(event)=>setNewRoomFolderName(event.target.value)}/><button type="submit" disabled={!newRoomFolderName.trim()||roomFolderNames.length>=12} aria-label="Create folder"><Plus size={14}/></button></form>
           {roomOpen&&room?<><button className={'sidebar-link '+(activeView==='servers'?'selected':'')} onClick={()=>{setActiveView('servers');setMobileSidebarOpen(false)}}><Server size={17}/> {room}</button><button className="channel-category-toggle" aria-expanded={!channelsCollapsed} onClick={()=>setChannelsCollapsed((collapsed)=>!collapsed)}><ChevronDown className={channelsCollapsed?'is-collapsed':''} size={14}/> TEXT CHANNELS</button>{!channelsCollapsed&&<>{roomChannels.filter((channel)=>channel.channel_type==='text').map((channel)=><button key={channel.id} className={'sidebar-link '+(activeView==='chat'&&activeChannelId===channel.id?'selected':'')} onClick={()=>{setConversation(null);setActiveChannelId(channel.id);setActiveView('chat');setMobileSidebarOpen(false)}}><Hash size={17}/> {channel.name}</button>)}{roomChannels.filter((channel)=>channel.channel_type!=='text').map((channel)=><button key={channel.id} className="sidebar-link disabled-channel" disabled title="Voice and stage channels need live media infrastructure"><span className="voice-channel-mark">◖</span> {channel.name} <span className="coming-soon-label">Soon</span></button>)}{roomMemberRoles[user?.id||'']==='owner'||roomMemberRoles[user?.id||'']==='moderator'?<form className="channel-create-form" onSubmit={(e)=>{e.preventDefault();void createRoomChannel()}}><input aria-label="New text channel name" value={newChannelName} maxLength={40} onChange={(e)=>setNewChannelName(e.target.value)} placeholder="New text channel"/><button type="submit" disabled={!newChannelName.trim()||busy==='create-channel'} aria-label="Create text channel"><Plus size={15}/></button></form>:null}</>}</>:<p className="sidebar-empty">Create or join a server to see its channels.</p>}
           <button className="sidebar-create" onClick={createRoom}><Plus size={16}/> Create a room</button>
           <div className="sidebar-join"><input value={roomInput} onChange={(e)=>setRoomInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6))} maxLength={6} placeholder="Room code" aria-label="Room code"/><button onClick={joinRoom}>Join</button></div>
