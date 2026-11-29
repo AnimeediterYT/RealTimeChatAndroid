@@ -436,7 +436,7 @@ export default function Page() {
   useEffect(() => {
     if (!room || !user || !supabase) return
     let active = true
-    setRoomLoading(true); setRoomError(''); setRoomMessages([]); setRoomReactions([])
+    setRoomLoading(true); setRoomError(''); setRoomMessages([]); setHasOlderRoomMessages(false); setRoomReactions([])
     setRoomAttachments({})
     const messagesQuery = supabase.from('chat_messages').select('id,room_id,sender_id,sender_name,body,channel_id,parent_message_id,reaction,created_at') .eq('room_id',room).order('created_at',{ascending:false}).limit(50)
     if (activeChannelId) messagesQuery.eq('channel_id',activeChannelId)
@@ -484,10 +484,10 @@ export default function Page() {
   useEffect(() => {
     if (!conversation || !supabase) return
     let active = true
-    setPrivateMessages([]); setPrivateReactions([])
+    setPrivateMessages([]); setHasOlderPrivateMessages(false); setPrivateReactions([])
     supabase.from('private_messages').select('id,conversation_id,sender_id,body,created_at').eq('conversation_id', conversation.id).order('created_at',{ascending:false}).limit(50).then(async ({ data }) => { if (active) {const rows=((data||[]) as PrivateMessage[]).reverse();setPrivateMessages(rows);setHasOlderPrivateMessages((data||[]).length===50);if(rows.length){const {data:reactions}=await supabase.from('private_message_reactions').select('id,message_id,user_id,emoji,conversation_id').eq('conversation_id',conversation.id);if(active)setPrivateReactions((reactions||[]) as MessageReaction[])}} })
     let hasConnected = false
-    const channel = supabase.channel(`private:${conversation.id}`).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'private_messages', filter: `conversation_id=eq.${conversation.id}` }, (payload) => setPrivateMessages((prev) => mergeById(prev, [payload.new as PrivateMessage]))).on('postgres_changes',{event:'*',schema:'public',table:'private_message_reactions',filter:`conversation_id=eq.${conversation.id}`},(payload)=>setPrivateReactions((prev)=>payload.eventType==='DELETE'?prev.filter((r)=>r.id!==(payload.old as MessageReaction).id):mergeById(prev,[payload.new as MessageReaction]))).subscribe((status)=>{if(status==='SUBSCRIBED'){if(hasConnected){void supabase.from('private_messages').select('id,conversation_id,sender_id,body,created_at').eq('conversation_id',conversation.id).order('created_at').then(({data,error})=>{if(active&&!error&&data)setPrivateMessages((previous)=>mergeById(previous,data as PrivateMessage[]))})}hasConnected=true}})
+    const channel = supabase.channel(`private:${conversation.id}`).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'private_messages', filter: `conversation_id=eq.${conversation.id}` }, (payload) => setPrivateMessages((prev) => mergeById(prev, [payload.new as PrivateMessage]))).on('postgres_changes',{event:'*',schema:'public',table:'private_message_reactions',filter:`conversation_id=eq.${conversation.id}`},(payload)=>setPrivateReactions((prev)=>payload.eventType==='DELETE'?prev.filter((r)=>r.id!==(payload.old as MessageReaction).id):mergeById(prev,[payload.new as MessageReaction]))).subscribe((status)=>{if(status==='SUBSCRIBED'){if(hasConnected){void supabase.from('private_messages').select('id,conversation_id,sender_id,body,created_at').eq('conversation_id',conversation.id).order('created_at',{ascending:false}).limit(1000).then(({data,error})=>{if(active&&!error&&data)setPrivateMessages((previous)=>mergeById(previous,(data as PrivateMessage[]).reverse()))})}hasConnected=true}})
     privateChannel.current = channel
     return () => { active = false; supabase.removeChannel(channel); privateChannel.current = null }
   }, [conversation])
