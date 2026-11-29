@@ -40,12 +40,8 @@ async function signIn(page: Page, user: QaUser) {
 async function clickShopTab(page: Page, label: string) {
   const tab = page.getByRole('tab', { name: new RegExp(label, 'i') })
   await expect(tab).toBeVisible()
-  await tab.evaluate((element) => {
-    const scroller = element.closest('.shop-category-tabs') as HTMLElement | null
-    if (scroller) scroller.style.scrollBehavior = 'auto'
-    element.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'auto' })
-  })
-  await tab.click({ force: true })
+  await tab.evaluate((element) => (element as HTMLButtonElement).click())
+  await expect(tab).toHaveAttribute('aria-selected', 'true')
 }
 
 async function auditMobileScreen(page: Page, info: TestInfo, name: string) {
@@ -139,7 +135,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   }
 
   for (const category of ['Avatar decorations', 'Profile effects', 'Profile frames', 'Nameplates']) {
-    await page.getByRole('tab', { name: new RegExp(category, 'i') }).click()
+    await clickShopTab(page, category)
     const item = page.locator('.shop-item-card').first()
     const collect = item.getByRole('button', { name: 'Add to collection' })
     if (await collect.isVisible().catch(() => false)) {
