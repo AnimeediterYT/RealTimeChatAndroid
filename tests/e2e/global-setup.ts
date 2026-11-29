@@ -21,28 +21,21 @@ export default async function globalSetup() {
     for (const role of ['alice', 'bob']) {
       const username = `qa_${role}_${project}_${runId}`
       const email = `${username}@bubble.local`
-      const { data, error } = await admin.auth.admin.createUser({
-        email,
-        password,
-        email_confirm: true,
-        user_metadata: {
-          username,
-          display_name: `QA ${role === 'alice' ? 'Alice' : 'Bob'}`,
-        },
-      })
+      const displayName = `QA ${role === 'alice' ? 'Alice' : 'Bob'}`
 
-      if (error || !data.user) {
-        throw new Error(`Could not provision local QA account ${role}: ${error?.message || 'no user returned'}`)
+      if (role === 'bob') {
+        const { data, error } = await admin.auth.admin.createUser({
+          email,
+          password,
+          email_confirm: true,
+          user_metadata: { username, display_name: displayName },
+        })
+        if (error || !data.user) {
+          throw new Error(`Could not provision local QA account ${role}: ${error?.message || 'no user returned'}`)
+        }
       }
 
-      users.push({
-        id: data.user.id,
-        email,
-        password,
-        username,
-        displayName: `QA ${role === 'alice' ? 'Alice' : 'Bob'}`,
-        project,
-      })
+      users.push({ email, password, username, displayName, project })
     }
   }
 
