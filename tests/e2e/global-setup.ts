@@ -17,8 +17,9 @@ export default async function globalSetup() {
   const password = `BubbleQA!${randomUUID().slice(0, 12)}`
   const users = []
 
-  for (const role of ['alice', 'bob']) {
-    const username = `qa_${role}_${runId}`
+  for (const project of ['android', 'iphone']) {
+    for (const role of ['alice', 'bob']) {
+      const username = `qa_${role}_${project}_${runId}`
     const email = `${username}@bubble.local`
     const { data, error } = await admin.auth.admin.createUser({
       email,
@@ -40,7 +41,9 @@ export default async function globalSetup() {
       password,
       username,
       displayName: `QA ${role === 'alice' ? 'Alice' : 'Bob'}`,
+      project,
     })
+    }
   }
 
   await mkdir('test-results', { recursive: true })
