@@ -279,6 +279,37 @@ export default function Page() {
     if (error) setAuthError('Could not update notification status.')
   }
 
+  const markRoomNotificationsRead = useCallback(async (code: string) => {
+    if (!supabase || !user || user.is_anonymous) return
+    const href = '/?room=' + code
+    const unreadIds = notifications.filter((item) => item.href === href && !item.read_at).map((item) => item.id)
+    if (!unreadIds.length) return
+    const readAt = new Date().toISOString()
+    setNotifications((previous) => previous.map((item) => unreadIds.includes(item.id) ? { ...item, read_at: readAt } : item))
+    const { error } = await supabase.from('notifications').update({ read_at: readAt }).eq('href', href).is('read_at', null)
+    if (error) {
+      setNotifications((previous) => previous.map((item) => unreadIds.includes(item.id) && item.read_at === readAt ? { ...item, read_at: null } : item))
+      setAuthError('Could not clear room unread notifications. Please retry.')
+    }
+  }, [user?.id, notifications])
+
+  useEffect(() => {
+    const nextCounts: Record<string, number> = {}
+    for (const item of notifications) {
+      if (item.read_at || (item.kind !== 'room_message' && item.kind !== 'mention') || !item.href) continue
+      const match = item.href.match(/[?&]room=([A-Z0-9]{6})(?:&|$)/i)
+      if (match) {
+        const code = match[1].toUpperCase()
+        nextCounts[code] = (nextCounts[code] || 0) + 1
+      }
+    }
+    setRoomUnreadCounts(nextCounts)
+  }, [notifications])
+
+  useEffect(() => {
+    if (activeView === 'chat' && room) void markRoomNotificationsRead(room)
+  }, [activeView, room, markRoomNotificationsRead])
+
   const saveNotificationPreference = async (key: keyof NotificationPreferences, value: boolean) => {
     if (!supabase || !user || user.is_anonymous) return
     const previous = notificationPreferences
