@@ -9,12 +9,15 @@ export default async function globalTeardown() {
   if (!url || !serviceKey) return
 
   try {
-    const users = JSON.parse(await readFile('test-results/qa-users.json', 'utf8')) as QaUser[]
     const admin = createClient(url, serviceKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     })
-    for (const user of users) {
-      await admin.auth.admin.deleteUser(user.id)
+    const { data, error } = await admin.auth.admin.listUsers({ page: 1, perPage: 100 })
+    if (error) throw error
+    for (const user of data.users) {
+      if (user.email?.startsWith('qa_') && user.email.endsWith('@bubble.local')) {
+        await admin.auth.admin.deleteUser(user.id)
+      }
     }
   } catch {
     // The local Supabase database is disposable and is reset before the next run.
