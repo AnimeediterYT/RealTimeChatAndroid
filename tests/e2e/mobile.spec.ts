@@ -37,6 +37,17 @@ async function signIn(page: Page, user: QaUser) {
   await expect(page.getByRole('heading', { name: 'Make a place to belong.', exact: true })).toBeVisible()
 }
 
+async function clickShopTab(page: Page, label: string) {
+  const tab = page.getByRole('tab', { name: new RegExp(label, 'i') })
+  await expect(tab).toBeVisible()
+  await tab.evaluate((element) => {
+    const scroller = element.closest('.shop-category-tabs') as HTMLElement | null
+    if (scroller) scroller.style.scrollBehavior = 'auto'
+    element.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'auto' })
+  })
+  await tab.click({ force: true })
+}
+
 async function auditMobileScreen(page: Page, info: TestInfo, name: string) {
   const metrics = await page.evaluate(() => {
     const nav = document.querySelector('.mobile-nav')
@@ -116,8 +127,14 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
     'Bundles',
   ]
   for (const category of categories) {
-    await page.getByRole('tab', { name: new RegExp(category, 'i') }).click()
+    await clickShopTab(page, category)
     await expect(page.locator('.shop-item-card').first()).toBeVisible()
+    const firstCard = page.locator('.shop-item-card').first()
+    const previewWidths = await firstCard.evaluate((card) => ({
+      card: card.getBoundingClientRect().width,
+      preview: card.querySelector('.shop-real-preview-host')?.getBoundingClientRect().width || 0,
+    }))
+    expect(previewWidths.preview, `${category}: full-profile preview is too narrow on mobile`).toBeGreaterThan(previewWidths.card * 0.75)
     await auditMobileScreen(page, info, `shop-${category.toLowerCase().replace(/\s+/g, '-')}`)
   }
 
@@ -134,13 +151,13 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
     await expect(item.locator('.shop-item-title')).toContainText(/Equipped|Owned/)
   }
 
-  await page.getByRole('tab', { name: /Bundles/i }).click()
+  await clickShopTab(page, 'Bundles')
   const bundle = page.locator('.shop-item-card').first()
   const collectBundle = bundle.getByRole('button', { name: 'Collect bundle' })
   if (await collectBundle.isVisible().catch(() => false)) await collectBundle.click()
   await expect(bundle.locator('.shop-bundle-includes')).toBeVisible()
 
-  await page.getByRole('tab', { name: /My collection/i }).click()
+  await clickShopTab(page, 'My collection')
   await expect(page.locator('.shop-item-card').first()).toBeVisible()
   await auditMobileScreen(page, info, 'shop-my-collection')
 
@@ -181,7 +198,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await sidebar.getByLabel('New folder name').fill('QA Mobile Folder')
   await sidebar.getByRole('button', { name: 'Create folder' }).click()
   await sidebar.getByLabel(`Move ${roomCode} to folder`).selectOption('QA Mobile Folder')
-  await expect(sidebar.getByText('QA Mobile Folder')).toBeVisible()
+  await expect(sidebar.getByRole('button', { name: /QA Mobile Folder/ })).toBeVisible()
   await sidebar.getByLabel('New text channel name').fill('qa-updates')
   await sidebar.getByRole('button', { name: 'Create text channel' }).click()
   await expect(sidebar.getByRole('button', { name: /qa-updates/i })).toBeVisible()
