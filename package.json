@@ -18,7 +18,8 @@
     "cap:sync": "pnpm build && cap sync",
     "cap:open": "cap open android",
     "android:build": "pnpm build && cap sync android && cd android && ./gradlew assembleDebug",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "qa:mobile": "playwright test"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",
@@ -44,6 +45,7 @@
     "@types/react-dom": "^19",
     "postcss": "^8.5",
     "tailwindcss": "^4.3.3",
-    "typescript": "5.7.3"
+    "typescript": "5.7.3",
+    "@playwright/test": "^1.65.1"
   }
 }
