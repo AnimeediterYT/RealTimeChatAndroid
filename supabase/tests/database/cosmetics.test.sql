@@ -1,7 +1,7 @@
 create extension if not exists pgtap with schema extensions;
 
 begin;
-select plan(19);
+select plan(23);
 
 select has_table('public','cosmetic_catalog','cosmetic catalogue exists');
 select has_table('public','user_cosmetic_inventory','per-account cosmetic inventory exists');
@@ -52,14 +52,35 @@ select lives_ok(
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000015',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000015","role":"authenticated","is_anonymous":false}',true);
 select is((select count(*)::int from public.user_cosmetic_equipment),1,'other profile equipment is visible without exposing inventory');
-select is((with changed as (
-  update public.user_cosmetic_equipment set cosmetic_id='profile-effect-02'
-  where user_id='10000000-0000-4000-8000-000000000014' returning 1
-) select count(*)::int from changed),0,'user cannot change another account equipped cosmetic');
-select is((with removed as (
-  delete from public.user_cosmetic_equipment
-  where user_id='10000000-0000-4000-8000-000000000014' returning 1
-) select count(*)::int from removed),0,'user cannot unequip another account cosmetic');
+select lives_ok(
+  $update public.user_cosmetic_equipment set cosmetic_id='profile-effect-02'
+    where user_id='10000000-0000-4000-8000-000000000014'$,
+  'other account update attempt is safely filtered by row-level security');
+select is((select cosmetic_id from public.user_cosmetic_equipment
+  where user_id='10000000-0000-4000-8000-000000000014'),'profile-effect-01',
+  'other account cannot change equipped cosmetics');
+select lives_ok(
+  $delete from public.user_cosmetic_equipment
+    where user_id='10000000-0000-4000-8000-000000000014'$,
+  'other account delete attempt is safely filtered by row-level security');
+select is((select count(*)::int from public.user_cosmetic_equipment
+  where user_id='10000000-0000-4000-8000-000000000014'),1,
+  'other account cannot remove equipped cosmetics');
+
+insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,
+  raw_app_meta_data,raw_user_meta_data,created_at,updated_at,is_anonymous)
+values ('10000000-0000-4000-8000-000000000016','authenticated','authenticated',null,'',now(),
+  '{"provider":"anonymous","providers":["anonymous"]}','{}',now(),now(),true);
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000016',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000016","role":"authenticated","is_anonymous":true}',true);
+select throws_ok(
+  $insert into public.user_cosmetic_inventory(user_id,cosmetic_id)
+    values('10000000-0000-4000-8000-000000000016','avatar-decoration-01')$,
+  '42501',null,'anonymous Auth users cannot collect cosmetics');
+select throws_ok(
+  $insert into public.user_cosmetic_equipment(user_id,slot,cosmetic_id)
+    values('10000000-0000-4000-8000-000000000016','avatar-decorations','avatar-decoration-01')$,
+  '42501',null,'anonymous Auth users cannot equip cosmetics');
 
 select * from finish();
 rollback;
