@@ -104,3 +104,34 @@ export function ShopCosmeticArt({category,index=0,name='',className=''}:{categor
     </svg>
   </div>
 }
+
+
+export function ShopCosmeticPreview({category,index=0,name=''}:{category:CosmeticCategory;index?:number;name?:string}) {
+  const isBundle=category==='bundles'
+  const showAvatar=isBundle||category==='avatar-decorations'
+  const showEffect=isBundle||category==='profile-effects'
+  const showFrame=isBundle||category==='profile-frames'
+  const showNameplate=isBundle||category==='nameplates'
+  const label=name||category.replace(/-/g,' ')
+  return <div className="shop-real-preview" aria-label={label+" shown on a full profile"}>
+    <div className="shop-real-cover"><span>BUBBLE CHAT</span><i/><i/><i/></div>
+    <div className="shop-real-body">
+      <div className="shop-real-avatar-wrap">
+        <div className="shop-real-avatar">B</div>
+        {showAvatar&&<ShopCosmeticArt category="avatar-decorations" index={index} name={label+" avatar decoration"} className="shop-real-avatar-art"/>}
+      </div>
+      <div className="shop-real-identity">
+        <div className="shop-real-name-wrap">
+          {showNameplate&&<ShopCosmeticArt category="nameplates" index={index} name={label+" nameplate"} className="shop-real-nameplate"/>}
+          <strong>Bubble Member</strong>
+        </div>
+        <small>@bubble_member</small>
+        <p>Making conversations feel a little more personal.</p>
+      </div>
+      <div className="shop-real-status"><span/> ONLINE</div>
+    </div>
+    {showEffect&&<div className="shop-real-effect"><ShopCosmeticArt category="profile-effects" index={index} name={label+" profile effect"}/></div>}
+    {showFrame&&<div className="shop-real-frame"><ShopCosmeticArt category="profile-frames" index={index} name={label+" profile frame"}/></div>}
+    <div className="shop-real-caption">PROFILE PREVIEW <span>{isBundle?'COMPLETE LOOK':category.replace(/-/g,' ').toUpperCase()}</span></div>
+  </div>
+}
