@@ -810,3 +810,9 @@ html,body{background:#0d1020;color:#e8eaf4}
 .room-folder-create button{display:grid;width:30px;height:30px;place-items:center;border:1px solid #ffffff16;border-radius:7px;background:#7869e822;color:#d2c9ff}
 .room-folder-create button:disabled{opacity:.4;cursor:not-allowed}
 @media(max-width:700px){.saved-room-entry>select{width:28px;min-width:28px;height:34px}.saved-room-folder-heading{min-height:32px}.room-folder-create input,.room-folder-create button{height:36px}}
+
+.saved-room-folder-title{display:flex;align-items:center;gap:3px;min-width:0}
+.saved-room-folder-title .saved-room-folder-heading{flex:1;min-width:0}
+.saved-room-folder-delete{display:grid;width:24px;height:24px;flex:none;place-items:center;border:0;border-radius:5px;background:transparent;color:#8792ae;opacity:.65;cursor:pointer}
+.saved-room-folder-delete:hover{background:#da373c22;color:#ff8d96;opacity:1}
+@media(max-width:700px){.saved-room-folder-delete{width:32px;height:32px;opacity:1}}
