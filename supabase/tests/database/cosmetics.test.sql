@@ -53,15 +53,15 @@ select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000015'
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000015","role":"authenticated","is_anonymous":false}',true);
 select is((select count(*)::int from public.user_cosmetic_equipment),1,'other profile equipment is visible without exposing inventory');
 select lives_ok(
-  $update public.user_cosmetic_equipment set cosmetic_id='profile-effect-02'
-    where user_id='10000000-0000-4000-8000-000000000014'$,
+  $$update public.user_cosmetic_equipment set cosmetic_id='profile-effect-02'
+    where user_id='10000000-0000-4000-8000-000000000014'$$,
   'other account update attempt is safely filtered by row-level security');
 select is((select cosmetic_id from public.user_cosmetic_equipment
   where user_id='10000000-0000-4000-8000-000000000014'),'profile-effect-01',
   'other account cannot change equipped cosmetics');
 select lives_ok(
-  $delete from public.user_cosmetic_equipment
-    where user_id='10000000-0000-4000-8000-000000000014'$,
+  $$delete from public.user_cosmetic_equipment
+    where user_id='10000000-0000-4000-8000-000000000014'$$,
   'other account delete attempt is safely filtered by row-level security');
 select is((select count(*)::int from public.user_cosmetic_equipment
   where user_id='10000000-0000-4000-8000-000000000014'),1,
@@ -74,12 +74,12 @@ values ('10000000-0000-4000-8000-000000000016','authenticated','authenticated',n
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000016',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000016","role":"authenticated","is_anonymous":true}',true);
 select throws_ok(
-  $insert into public.user_cosmetic_inventory(user_id,cosmetic_id)
-    values('10000000-0000-4000-8000-000000000016','avatar-decoration-01')$,
+  $$insert into public.user_cosmetic_inventory(user_id,cosmetic_id)
+    values('10000000-0000-4000-8000-000000000016','avatar-decoration-01')$$,
   '42501',null,'anonymous Auth users cannot collect cosmetics');
 select throws_ok(
-  $insert into public.user_cosmetic_equipment(user_id,slot,cosmetic_id)
-    values('10000000-0000-4000-8000-000000000016','avatar-decorations','avatar-decoration-01')$,
+  $$insert into public.user_cosmetic_equipment(user_id,slot,cosmetic_id)
+    values('10000000-0000-4000-8000-000000000016','avatar-decorations','avatar-decoration-01')$$,
   '42501',null,'anonymous Auth users cannot equip cosmetics');
 
 select * from finish();
