@@ -1,7 +1,7 @@
 create extension if not exists pgtap with schema extensions;
 
 begin;
-select plan(18);
+select plan(19);
 
 select has_table('public','cosmetic_catalog','cosmetic catalogue exists');
 select has_table('public','user_cosmetic_inventory','per-account cosmetic inventory exists');
