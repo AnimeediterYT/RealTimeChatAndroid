@@ -1,8 +1,4 @@
 import { createClient } from '@supabase/supabase-js'
-import { readFile } from 'node:fs/promises'
-
-type QaUser = { id: string }
-
 export default async function globalTeardown() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
