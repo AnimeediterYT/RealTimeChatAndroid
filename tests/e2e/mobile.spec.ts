@@ -267,17 +267,38 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await expect(page.getByText(/Friend features require a registered account/)).toBeVisible()
   await page.locator('.mobile-nav').getByRole('button', { name: 'Shop' }).click()
   await expect(page.locator('.shop-auth-note').first()).toBeVisible()
+  await page.locator('.mobile-nav').getByRole('button', { name: 'Servers' }).click()
+  await page.locator('.server-home-actions .discord-primary').click()
+  await expect(page.locator('.server-code-pill strong')).toHaveText(/^[A-Z0-9]{6}$/)
+  await page.locator('.mobile-nav').getByRole('button', { name: 'Messages' }).click()
+  await page.getByLabel('Room message').fill('QA guest room message')
+  await page.getByRole('button', { name: 'Send room message' }).click()
+  await expect(page.getByText('QA guest room message')).toBeVisible()
 
   // Width sweep catches overflow and tap-target regressions beyond one device preset.
   for (const width of [320, 360, 375, 390, 414, 430, 600, 768, 839, 840, 1024, 1280]) {
     await page.setViewportSize({ width, height: 844 })
-    const metrics = await page.evaluate(() => ({
-      viewport: window.innerWidth,
-      document: document.documentElement.scrollWidth,
-      body: document.body.scrollWidth,
-    }))
+    const metrics = await page.evaluate(() => {
+      const nav = document.querySelector('.mobile-nav')
+      const targets = nav
+        ? Array.from(nav.querySelectorAll('button')).map((button) => {
+            const rect = button.getBoundingClientRect()
+            return { width: rect.width, height: rect.height }
+          }).filter((target) => target.width > 0 && target.height > 0)
+        : []
+      return {
+        viewport: window.innerWidth,
+        document: document.documentElement.scrollWidth,
+        body: document.body.scrollWidth,
+        targets,
+      }
+    })
     expect(metrics.document, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(metrics.viewport + 1)
     expect(metrics.body, `body overflow at ${width}px`).toBeLessThanOrEqual(metrics.viewport + 1)
+    for (const target of metrics.targets) {
+      expect(target.width, `tap target width at ${width}px`).toBeGreaterThanOrEqual(48)
+      expect(target.height, `tap target height at ${width}px`).toBeGreaterThanOrEqual(48)
+    }
     await page.screenshot({ path: info.outputPath(`width-${width}.png`), fullPage: true })
   }
   await page.setViewportSize({ width: 844, height: 390 })
