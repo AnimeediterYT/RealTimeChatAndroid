@@ -790,3 +790,23 @@ html,body{background:#0d1020;color:#e8eaf4}
   line-height:1;
 }
 .mobile-unread-dot{position:absolute;top:5px;right:calc(50% - 19px);width:7px;height:7px;border:1px solid #101629;border-radius:50%;background:#df637c}
+
+/* Saved community folders */
+.saved-room-list{display:flex;flex-direction:column;gap:8px;margin:0 0 10px}
+.saved-room-folder{display:grid;gap:3px}
+.saved-room-folder-heading{display:flex;align-items:center;gap:7px;min-height:27px;padding:3px 8px;color:#aeb9d4;font-size:10px;font-weight:750;letter-spacing:.045em;text-transform:uppercase}
+.saved-room-folder-heading>span{margin-left:auto;color:#8490ad;font-size:9px}
+.saved-room-folder-toggle{width:100%;border:0;border-radius:6px;background:transparent;text-align:left;cursor:pointer}
+.saved-room-folder-toggle:hover{background:#ffffff08;color:#e2e6f2}
+.saved-room-folder-toggle svg:last-child{margin-left:auto;transition:transform .15s}
+.saved-room-folder-toggle svg:last-child.is-collapsed{transform:rotate(-90deg)}
+.saved-room-entry{display:flex;align-items:center;gap:4px;min-width:0}
+.saved-room-entry>.sidebar-link{flex:1;min-width:0}
+.saved-room-entry>select{width:19px;min-width:19px;height:28px;padding:0;border:1px solid transparent;border-radius:6px;background:#ffffff08;color:#aeb9d4;font-size:10px;cursor:pointer}
+.saved-room-entry>select:focus{width:112px;max-width:42%;border-color:#8175ed;background:#20263a;outline:2px solid #8175ed55}
+.saved-room-entry>select option{background:#20263a;color:#e5e9f5}
+.room-folder-create{display:flex;gap:5px;margin:5px 4px 10px}
+.room-folder-create input{min-width:0;flex:1;height:30px;padding:0 9px;border:1px solid #ffffff16;border-radius:7px;background:#101629;color:#e8eaf4;font-size:10px}
+.room-folder-create button{display:grid;width:30px;height:30px;place-items:center;border:1px solid #ffffff16;border-radius:7px;background:#7869e822;color:#d2c9ff}
+.room-folder-create button:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:700px){.saved-room-entry>select{width:28px;min-width:28px;height:34px}.saved-room-folder-heading{min-height:32px}.room-folder-create input,.room-folder-create button{height:36px}}
