@@ -2,7 +2,7 @@ import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 
 type QaUser = {
-  id: string
+  id?: string
   email: string
   password: string
   username: string
@@ -13,6 +13,17 @@ async function qaUsers(projectName: string): Promise<QaUser[]> {
   const project = projectName === 'android-chrome' ? 'android' : 'iphone'
   const users = JSON.parse(await readFile('test-results/qa-users.json', 'utf8')) as (QaUser & { project: string })[]
   return users.filter((user) => user.project === project)
+}
+
+async function signUp(page: Page, user: QaUser) {
+  await page.goto('/')
+  await expect(page.locator('.auth-card')).toBeVisible()
+  await page.getByLabel('Display name').fill(user.displayName)
+  await page.getByLabel('Username').fill(user.username)
+  await page.getByLabel('Email').fill(user.email)
+  await page.getByLabel('Password').fill(user.password)
+  await page.getByRole('button', { name: 'Create account', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Make a place to belong.' })).toBeVisible()
 }
 
 async function signIn(page: Page, user: QaUser) {
@@ -71,7 +82,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
     if (message.type() === 'error') consoleErrors.push(message.text())
   })
 
-  await signIn(page, alice)
+  await signUp(page, alice)
   await auditMobileScreen(page, info, '01-servers')
 
   // Core bottom navigation and empty states.
