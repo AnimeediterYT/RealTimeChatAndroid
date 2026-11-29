@@ -394,7 +394,7 @@ export default function Page() {
         if (currentUser.is_anonymous && !savedGuestName.trim()) setRoomError('Enter a guest display name to join this room.')
         else {
           const { error } = await supabase.rpc('join_chat_room', { p_room_id: requestedRoom, p_display_name: currentUser.is_anonymous ? savedGuestName.trim() : null })
-          if (error) setRoomError('Could not join this room. Check the code and try again.')
+          if (error) setRoomError(error.message || 'Could not join this room. Check the code and try again.')
           else { setRoom(requestedRoom); setRoomOpen(true); rememberRoom(requestedRoom) }
         }
       }
@@ -721,7 +721,9 @@ export default function Page() {
     if (!name) { setGuestMode(true); setAuthError('Choose a guest display name to continue.'); return false }
     const guest = await supabase.auth.signInAnonymously()
     if (guest.error || !guest.data.session) {
-      setRoomError(guestAuthMessage(guest.error?.message || 'Supabase did not return a guest session.'))
+      const message = guestAuthMessage(guest.error?.message || 'Supabase did not return a guest session.')
+      setRoomError(message)
+      setAuthError(message)
       setGuestMode(true)
       return false
     }
@@ -737,7 +739,7 @@ export default function Page() {
     const guestDisplayName = guestName.trim() || localStorage.getItem('bubble_guest_display_name') || ''
     if (sessionData.session?.user.is_anonymous && !guestDisplayName) { setRoomError('Set a guest name before reopening this room.'); setRoomLoading(false); return }
     const { error } = await supabase.rpc('join_chat_room', { p_room_id: code, p_display_name: sessionData.session?.user.is_anonymous ? guestDisplayName : null })
-    if (error) setRoomError('Could not reopen this room. Check your session and try again.')
+    if (error) setRoomError(error.message || 'Could not reopen this room. Check your session and try again.')
     else {
       setRoom(code); setRoomInput(code); setRoomOpen(true); setActiveView('chat'); setMobileSidebarOpen(false)
       window.history.replaceState({}, '', `?room=${code}`)
@@ -775,7 +777,7 @@ export default function Page() {
     const next = roomCode()
     const { data: sessionData } = await supabase.auth.getSession()
     const { error } = await supabase.rpc('create_chat_room', { p_room_id: next, p_display_name: sessionData.session?.user.is_anonymous ? guestName.trim() : null })
-    if (error) setRoomError('Could not create a room. Please retry.')
+    if (error) setRoomError(error.message || 'Could not create a room. Please retry.')
     else { setRoom(next); setRoomInput(next); setRoomOpen(true); rememberRoom(next); window.history.replaceState({}, '', `?room=${next}`) }
     setRoomLoading(false)
   }
