@@ -1,0 +1,221 @@
+import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+
+type QaUser = {
+  id: string
+  email: string
+  password: string
+  username: string
+  displayName: string
+}
+
+async function qaUsers(): Promise<QaUser[]> {
+  return JSON.parse(await readFile('test-results/qa-users.json', 'utf8')) as QaUser[]
+}
+
+async function signIn(page: Page, user: QaUser) {
+  await page.goto('/')
+  await expect(page.locator('.auth-card')).toBeVisible()
+  const switchButton = page.getByRole('button', { name: 'Already have an account? Sign in' })
+  if (await switchButton.isVisible().catch(() => false)) await switchButton.click()
+  await page.getByLabel('Email').fill(user.email)
+  await page.getByLabel('Password').fill(user.password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Make a place to belong.' })).toBeVisible()
+}
+
+async function auditMobileScreen(page: Page, info: TestInfo, name: string) {
+  const metrics = await page.evaluate(() => {
+    const nav = document.querySelector('.mobile-nav')
+    const targets = nav
+      ? Array.from(nav.querySelectorAll('button')).filter((button) => getComputedStyle(button).display !== 'none').map((button) => {
+          const rect = button.getBoundingClientRect()
+          return { label: button.innerText.trim(), width: rect.width, height: rect.height }
+        })
+      : []
+    return {
+      viewportWidth: window.innerWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      bodyWidth: document.body.scrollWidth,
+      targets,
+    }
+  })
+
+  expect(metrics.documentWidth, `${name}: document has horizontal overflow`).toBeLessThanOrEqual(metrics.viewportWidth + 1)
+  expect(metrics.bodyWidth, `${name}: body has horizontal overflow`).toBeLessThanOrEqual(metrics.viewportWidth + 1)
+
+  for (const target of metrics.targets) {
+    expect(target.width, `${name}: ${target.label} tap target is too narrow`).toBeGreaterThanOrEqual(48)
+    expect(target.height, `${name}: ${target.label} tap target is too short`).toBeGreaterThanOrEqual(48)
+  }
+
+  await page.screenshot({ path: info.outputPath(`${name}.png`), fullPage: true })
+}
+
+async function openDrawerItem(page: Page, label: string) {
+  const menu = page.getByRole('button', { name: 'Open navigation' })
+  if (await menu.isVisible().catch(() => false)) await menu.click()
+  await page.locator('#mobile-community-sidebar').getByRole('button', { name: new RegExp(label, 'i') }).click()
+}
+
+test('complete mobile product journey and responsive visual audit', async ({ page, browser }, info) => {
+  const [alice, bob] = await qaUsers()
+  const consoleErrors: string[] = []
+  page.on('pageerror', (error) => consoleErrors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text())
+  })
+
+  await signIn(page, alice)
+  await auditMobileScreen(page, info, '01-servers')
+
+  // Core bottom navigation and empty states.
+  await page.getByRole('button', { name: 'Messages' }).click()
+  await expect(page.getByRole('heading', { name: 'Good conversations start here.' })).toBeVisible()
+  await auditMobileScreen(page, info, '02-messages')
+
+  await page.getByRole('button', { name: 'Inbox' }).click()
+  await expect(page.getByRole('heading', { name: 'Inbox' })).toBeVisible()
+  await auditMobileScreen(page, info, '03-inbox')
+
+  await page.getByRole('button', { name: 'Friends' }).click()
+  await expect(page.getByRole('heading', { name: 'Friends' })).toBeVisible()
+  await auditMobileScreen(page, info, '04-friends')
+
+  // Discover and requests are in the mobile navigation drawer.
+  await openDrawerItem(page, 'Discover')
+  await expect(page.getByRole('heading', { name: 'Discover' })).toBeVisible()
+  await auditMobileScreen(page, info, '05-discover')
+
+  // Full cosmetic catalogue, collection, equipment and live profile studio.
+  await page.getByRole('button', { name: 'Shop' }).click()
+  await expect(page.getByRole('heading', { name: 'Your collection, your identity.' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Live profile preview' })).toBeVisible()
+
+  const categories = [
+    'Avatar decorations',
+    'Profile effects',
+    'Profile frames',
+    'Nameplates',
+    'Bundles',
+  ]
+  for (const category of categories) {
+    await page.getByRole('tab', { name: new RegExp(category, 'i') }).click()
+    await expect(page.locator('.shop-item-card').first()).toBeVisible()
+    await auditMobileScreen(page, info, `shop-${category.toLowerCase().replace(/\s+/g, '-')}`)
+  }
+
+  for (const category of ['Avatar decorations', 'Profile effects', 'Profile frames', 'Nameplates']) {
+    await page.getByRole('tab', { name: new RegExp(category, 'i') }).click()
+    const item = page.locator('.shop-item-card').first()
+    const collect = item.getByRole('button', { name: 'Add to collection' })
+    if (await collect.isVisible().catch(() => false)) {
+      await collect.click()
+      await expect(item.getByRole('button', { name: 'Equip' })).toBeVisible()
+    }
+    const equip = item.getByRole('button', { name: 'Equip' })
+    if (await equip.isVisible().catch(() => false)) await equip.click()
+    await expect(item.locator('.shop-item-title')).toContainText(/Equipped|Owned/)
+  }
+
+  await page.getByRole('tab', { name: /Bundles/i }).click()
+  const bundle = page.locator('.shop-item-card').first()
+  const collectBundle = bundle.getByRole('button', { name: 'Collect bundle' })
+  if (await collectBundle.isVisible().catch(() => false)) await collectBundle.click()
+  await expect(bundle.locator('.shop-bundle-includes')).toBeVisible()
+
+  await page.getByRole('tab', { name: /My collection/i }).click()
+  await expect(page.locator('.shop-item-card').first()).toBeVisible()
+  await auditMobileScreen(page, info, 'shop-my-collection')
+
+  // Profile editing and notification preferences.
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  await auditMobileScreen(page, info, '06-settings')
+
+  await page.getByRole('button', { name: /Profile customisation/i }).click()
+  await expect(page.getByRole('heading', { name: 'Profile and settings' })).toBeVisible()
+  await page.getByLabel('Display name').fill('QA Alice Mobile')
+  await page.getByLabel('About me').fill('Mobile QA profile update.')
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect(page.getByLabel('Display name')).toHaveValue('QA Alice Mobile')
+  await auditMobileScreen(page, info, '07-profile')
+
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const roomPreference = page.getByRole('button', { name: /Room messages/ })
+  const beforePreference = await roomPreference.getAttribute('aria-pressed')
+  await roomPreference.click()
+  await expect(roomPreference).toHaveAttribute('aria-pressed', beforePreference === 'true' ? 'false' : 'true')
+  await auditMobileScreen(page, info, '08-settings-preferences')
+
+  // Create a room, join from a second authenticated device, and exchange messages.
+  await page.getByRole('button', { name: 'Servers' }).click()
+  await page.locator('.server-home-actions .discord-primary').click()
+  const roomCode = (await page.locator('.server-code-pill strong').innerText()).trim()
+  expect(roomCode).toMatch(/^[A-Z0-9]{6}$/)
+
+  const peerContext = await browser.newContext({
+    viewport: page.viewportSize() || { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 2,
+  })
+  const peer = await peerContext.newPage()
+  peer.on('pageerror', (error) => consoleErrors.push(`peer: ${error.message}`))
+  await signIn(peer, bob)
+  await peer.getByLabel('Server invite code').fill(roomCode)
+  await peer.getByRole('button', { name: 'Join server' }).click()
+  await expect(peer.locator('.server-code-pill strong')).toHaveText(roomCode)
+
+  await page.getByRole('button', { name: 'Messages' }).click()
+  await page.getByLabel('Room message').fill('QA room message from Alice')
+  await page.getByRole('button', { name: 'Send room message' }).click()
+  await expect(page.getByText('QA room message from Alice')).toBeVisible()
+
+  await peer.getByRole('button', { name: 'Messages' }).click()
+  await expect(peer.getByText('QA room message from Alice')).toBeVisible()
+  await auditMobileScreen(page, info, '09-room-chat')
+  await auditMobileScreen(peer, info, '10-room-chat-peer')
+
+  // Reactions and attachment picker are exercised without touching production data.
+  await page.getByRole('button', { name: 'Add reaction' }).last().click()
+  await expect(page.getByRole('group', { name: 'Choose a reaction' })).toBeVisible()
+  await page.getByRole('group', { name: 'Choose a reaction' }).getByRole('button').first().click()
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l8sAAAAASUVORK5CYII=', 'base64')
+  await page.locator('.composer-attachment input[type="file"]').setInputFiles({
+    name: 'qa-mobile.png',
+    mimeType: 'image/png',
+    buffer: png,
+  })
+  await expect(page.getByRole('button', { name: /qa-mobile\.png/ })).toBeVisible({ timeout: 30_000 })
+
+  // Send and accept a friend request, then verify private messaging.
+  await page.getByRole('button', { name: 'Friends' }).click()
+  await page.getByRole('button', { name: /Add a friend/i }).click()
+  await page.locator('.discover-search input').fill(bob.username)
+  const resultRow = page.locator('.people-list .person-row').filter({ hasText: bob.username })
+  await expect(resultRow.getByRole('button', { name: /Add friend/i })).toBeVisible()
+  await resultRow.getByRole('button', { name: /Add friend/i }).click()
+
+  await openDrawerItem(peer, 'Requests')
+  await expect(peer.getByRole('heading', { name: 'Friend requests' })).toBeVisible()
+  await peer.getByRole('button', { name: 'Accept' }).click()
+
+  await page.reload()
+  await page.getByRole('button', { name: 'Friends' }).click()
+  const friendRow = page.locator('.people-list .person-row').filter({ hasText: bob.username })
+  await expect(friendRow).toBeVisible()
+  await friendRow.getByRole('button', { name: 'Message' }).click()
+  await page.getByLabel('Private message').fill('QA private message from Alice')
+  await page.getByRole('button', { name: 'Send private message' }).click()
+  await expect(page.getByText('QA private message from Alice')).toBeVisible()
+  await auditMobileScreen(page, info, '11-private-chat')
+
+  await peer.reload()
+  await peer.getByRole('button', { name: 'Inbox' }).click()
+  await expect(peer.getByText('QA private message from Alice')).toBeVisible()
+
+  // Verify all tested journeys are free of uncaught client errors.
+  expect(consoleErrors, 'uncaught browser errors').toEqual([])
+  await peerContext.close()
+})
