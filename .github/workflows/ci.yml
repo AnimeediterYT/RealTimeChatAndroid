@@ -73,6 +73,8 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: latest
+      - name: Start local Supabase services without the unused email test server
+        run: supabase start --exclude inbucket
       - name: Apply all migrations to a clean database
         run: supabase db reset
       - name: Run database security and collaboration tests
