@@ -287,6 +287,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await openDrawerItem(peer, 'Requests')
   await expect(peer.getByRole('heading', { name: 'Friend requests', exact: true })).toBeVisible()
   await peer.getByRole('button', { name: 'Accept' }).click()
+  await expect(peer.getByRole('button', { name: 'Accept' })).toHaveCount(0)
 
   await page.reload()
   await page.locator('.mobile-nav').getByRole('button', { name: 'Friends' }).click()
@@ -331,6 +332,8 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   // Guest mode remains usable for rooms while account-only features stay protected.
   await page.locator('.mobile-nav').getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('button', { name: 'Log out' }).click()
+  // Remove the previous room invite so this journey tests creating a new guest room.
+  await page.evaluate(() => window.history.replaceState({}, '', '/'))
   await expect(page.locator('.auth-card')).toBeVisible()
   await page.getByRole('button', { name: 'Continue as guest' }).click()
   await page.getByLabel('Guest display name').fill('QA Guest')
