@@ -231,8 +231,10 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   )
   const { data: presenceSession, error: presenceAuthError } = await presenceClient.auth.signInWithPassword({ email: bob.email, password: bob.password })
   expect(presenceAuthError?.message, 'presence test authentication').toBeUndefined()
+  expect(presenceSession.user, 'presence test user').toBeTruthy()
+  const presenceUserId = presenceSession.user!.id
   const { error: presenceUpsertError } = await presenceClient.from('room_presence').upsert({
-    room_id: roomCode, user_id: presenceSession.user.id, display_name: bob.displayName, last_seen: new Date().toISOString(),
+    room_id: roomCode, user_id: presenceUserId, display_name: bob.displayName, last_seen: new Date().toISOString(),
   }, { onConflict: 'room_id,user_id' })
   expect(presenceUpsertError?.message, 'room presence upsert must pass RLS').toBeUndefined()
   const { error: prunePresenceError } = await presenceClient.rpc('prune_room_presence', { p_room_id: roomCode })
