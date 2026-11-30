@@ -223,14 +223,14 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await expect(peer.locator('.server-code-pill strong')).toHaveText(roomCode)
 
   await page.locator('.mobile-nav').getByRole('button', { name: 'Messages' }).click()
-  await page.getByLabel('Room message').fill('QA room message from Alice')
+  await page.getByRole('textbox', { name: 'Room message', exact: true }).fill('QA room message from Alice')
   await page.getByRole('button', { name: 'Send room message' }).click()
   await expect(page.getByText('QA room message from Alice')).toBeVisible()
 
   const originalMessage = page.locator('.message-row').filter({ hasText: 'QA room message from Alice' })
   await originalMessage.getByRole('button', { name: 'Reply' }).click()
   await expect(page.locator('.replying-banner')).toBeVisible()
-  await page.getByLabel('Room message').fill('QA threaded reply')
+  await page.getByRole('textbox', { name: 'Room message', exact: true }).fill('QA threaded reply')
   await page.getByRole('button', { name: 'Send room message' }).click()
   await expect(page.getByText('QA threaded reply')).toBeVisible()
 
@@ -308,7 +308,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await page.locator('.server-home-actions .discord-primary').click()
   await expect(page.locator('.server-code-pill strong')).toHaveText(/^[A-Z0-9]{6}$/)
   await page.locator('.mobile-nav').getByRole('button', { name: 'Messages' }).click()
-  await page.getByLabel('Room message').fill('QA guest room message')
+  await page.getByRole('textbox', { name: 'Room message', exact: true }).fill('QA guest room message')
   await page.getByRole('button', { name: 'Send room message' }).click()
   await expect(page.getByText('QA guest room message')).toBeVisible()
 
