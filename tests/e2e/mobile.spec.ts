@@ -246,12 +246,12 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     { auth: { autoRefreshToken: false, persistSession: false } },
   )
-  const { error: diagnosticAuthError } = await diagnosticClient.auth.signInWithPassword({ email: bob.email, password: bob.password })
+  const { data: diagnosticSession, error: diagnosticAuthError } = await diagnosticClient.auth.signInWithPassword({ email: bob.email, password: bob.password })
   expect(diagnosticAuthError?.message, 'peer test authentication').toBeUndefined()
   const { data: peerMembership, error: membershipError } = await diagnosticClient
-    .from('room_memberships').select('room_id').eq('room_id', roomCode)
+    .from('room_memberships').select('room_id,user_id').eq('room_id', roomCode)
   expect(membershipError?.message, 'peer room membership RLS query').toBeUndefined()
-  expect(peerMembership?.length, 'peer must have a persisted room membership').toBe(1)
+  expect(peerMembership?.some((membership) => membership.user_id === diagnosticSession.user?.id), 'peer must have a persisted room membership').toBe(true)
   const { data: peerRoomMessages, error: peerMessagesError } = await diagnosticClient
     .from('chat_messages').select('body,channel_id').eq('room_id', roomCode)
   expect(peerMessagesError?.message, 'peer room message RLS query').toBeUndefined()
