@@ -298,6 +298,22 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await expect(page.getByText('QA private message from Alice')).toBeVisible()
   await auditMobileScreen(page, info, '11-private-chat')
 
+  // Verify the recipient can read the persisted conversation and message under RLS.
+  const { data: privateDiagnosticSession, error: privateDiagnosticAuthError } = await diagnosticClient.auth.signInWithPassword({ email: bob.email, password: bob.password })
+  expect(privateDiagnosticAuthError?.message, 'private recipient test authentication').toBeUndefined()
+  const peerUserId = privateDiagnosticSession.user?.id
+  expect(peerUserId, 'private recipient user id').toBeTruthy()
+  const { data: peerConversations, error: peerConversationsError } = await diagnosticClient
+    .from('private_conversations').select('id,user_a,user_b').or(`user_a.eq.${peerUserId},user_b.eq.${peerUserId}`)
+  expect(peerConversationsError?.message, 'recipient conversation RLS query').toBeUndefined()
+  const peerConversation = peerConversations?.find((item) => item.user_a === peerUserId || item.user_b === peerUserId)
+  expect(peerConversation, 'recipient must be able to read the private conversation').toBeTruthy()
+  const { data: peerPrivateMessages, error: peerPrivateMessagesError } = await diagnosticClient
+    .from('private_messages').select('body').eq('conversation_id', peerConversation!.id)
+  expect(peerPrivateMessagesError?.message, 'recipient private-message RLS query').toBeUndefined()
+  expect(peerPrivateMessages?.some((message) => message.body === 'QA private message from Alice'), 'recipient must be able to read the private message').toBe(true)
+  await diagnosticClient.auth.signOut()
+
   await peer.reload()
   await peer.locator('.mobile-nav').getByRole('button', { name: 'Inbox' }).click()
   await expect(peer.locator('.inbox-conversation').first()).toBeVisible()
@@ -306,6 +322,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
 
   // Blocking must revoke contact, and unblocking must restore the account's ability to contact.
   await page.locator('.conversation-actions').getByRole('button', { name: 'Block' }).click()
+  await expect(page.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible()
   await page.locator('.mobile-nav').getByRole('button', { name: 'Settings' }).click()
   await expect(page.getByRole('button', { name: 'Unblock' })).toBeVisible()
   await page.getByRole('button', { name: 'Unblock' }).click()
