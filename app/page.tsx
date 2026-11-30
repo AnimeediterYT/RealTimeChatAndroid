@@ -260,6 +260,15 @@ export default function Page() {
 
   const loadSocial = useCallback(async (current: User) => {
     if (!supabase) return
+    if (current.is_anonymous) {
+      setProfiles([])
+      setRequests([])
+      setFriendships([])
+      setConversations([])
+      setSocialLoading(false)
+      setSocialError('')
+      return
+    }
     setSocialLoading(true); setSocialError('')
     const [me, req, friends, people, recentConversations] = await Promise.all([
       supabase.from('profiles').select('id,username,display_name,bio,avatar_url').eq('id', current.id).maybeSingle(),
