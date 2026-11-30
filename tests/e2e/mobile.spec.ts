@@ -1,4 +1,5 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { createClient } from '@supabase/supabase-js'
 import { readFile } from 'node:fs/promises'
 
 type QaUser = {
@@ -238,6 +239,24 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await page.getByLabel('Search this conversation').fill('QA room message from Alice')
   await expect(page.getByText('QA room message from Alice')).toBeVisible()
   await page.getByRole('button', { name: 'Close message search' }).click()
+
+  // Independently verify the joined peer can read the persisted room history under RLS.
+  const diagnosticClient = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    { auth: { autoRefreshToken: false, persistSession: false } },
+  )
+  const { error: diagnosticAuthError } = await diagnosticClient.auth.signInWithPassword({ email: bob.email, password: bob.password })
+  expect(diagnosticAuthError?.message, 'peer test authentication').toBeUndefined()
+  const { data: peerMembership, error: membershipError } = await diagnosticClient
+    .from('room_memberships').select('room_id').eq('room_id', roomCode)
+  expect(membershipError?.message, 'peer room membership RLS query').toBeUndefined()
+  expect(peerMembership?.length, 'peer must have a persisted room membership').toBe(1)
+  const { data: peerRoomMessages, error: peerMessagesError } = await diagnosticClient
+    .from('chat_messages').select('body,channel_id').eq('room_id', roomCode)
+  expect(peerMessagesError?.message, 'peer room message RLS query').toBeUndefined()
+  expect(peerRoomMessages?.some((message) => message.body === 'QA room message from Alice'), 'peer RLS query must return Alice\'s persisted message').toBe(true)
+  await diagnosticClient.auth.signOut()
 
   await peer.locator('.mobile-nav').getByRole('button', { name: 'Messages' }).click()
   await expect(peer.getByText('QA room message from Alice')).toBeVisible()
