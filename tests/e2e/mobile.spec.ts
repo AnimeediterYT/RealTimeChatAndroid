@@ -89,6 +89,12 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   page.on('console', (message) => {
     if (message.type() === 'error') consoleErrors.push(message.text())
   })
+  page.on('response', async (response) => {
+    if (response.status() >= 400) {
+      const body = await response.text().catch(() => '')
+      consoleErrors.push(`HTTP ${response.status()} ${response.url()}: ${body.slice(0, 180)}`)
+    }
+  })
 
   await signUp(page, alice)
   // Keep the production motion design intact while making automated taps deterministic.
@@ -218,6 +224,12 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   })
   const peer = await peerContext.newPage()
   peer.on('pageerror', (error) => consoleErrors.push(`peer: ${error.message}`))
+  peer.on('response', async (response) => {
+    if (response.status() >= 400) {
+      const body = await response.text().catch(() => '')
+      consoleErrors.push(`peer HTTP ${response.status()} ${response.url()}: ${body.slice(0, 180)}`)
+    }
+  })
   await signIn(peer, bob)
   await peer.getByLabel('Server invite code').fill(roomCode)
   await peer.getByRole('button', { name: 'Join server' }).click()
@@ -304,7 +316,10 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await peer.reload()
   await openDrawerItem(peer, 'Requests')
   await expect(peer.getByRole('heading', { name: 'Friend requests', exact: true })).toBeVisible()
+  const acceptResponsePromise = peer.waitForResponse((response) => response.url().includes('/rpc/accept_friend_request'))
   await peer.getByRole('button', { name: 'Accept' }).click()
+  const acceptResponse = await acceptResponsePromise
+  expect(acceptResponse.ok(), `accept friend request RPC failed: ${await acceptResponse.text()}`).toBe(true)
   await expect(peer.getByRole('button', { name: 'Accept' })).toHaveCount(0)
 
   await page.reload()
