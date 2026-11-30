@@ -90,6 +90,15 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   })
 
   await signUp(page, alice)
+  // Keep the production motion design intact while making automated taps deterministic.
+  await page.addStyleTag({ content: `
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  ` })
   await auditMobileScreen(page, info, '01-servers')
 
   // Core bottom navigation and empty states.
@@ -194,7 +203,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await sidebar.getByLabel('New folder name').fill('QA Mobile Folder')
   await sidebar.getByRole('button', { name: 'Create folder' }).click()
   await sidebar.getByLabel(`Move ${roomCode} to folder`).selectOption('QA Mobile Folder')
-  await expect(sidebar.getByRole('button', { name: /QA Mobile Folder/ })).toBeVisible()
+  await expect(sidebar.locator('.saved-room-folder-heading', { hasText: 'QA Mobile Folder' })).toBeVisible()
   await sidebar.getByLabel('New text channel name').fill('qa-updates')
   await sidebar.getByRole('button', { name: 'Create text channel' }).click()
   await expect(sidebar.getByRole('button', { name: /qa-updates/i })).toBeVisible()
