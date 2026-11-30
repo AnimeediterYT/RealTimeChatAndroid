@@ -259,7 +259,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await diagnosticClient.auth.signOut()
 
   await peer.locator('.mobile-nav').getByRole('button', { name: 'Messages' }).click()
-  await expect(peer.getByText('QA room message from Alice')).toBeVisible()
+  await expect(peer.locator('.message-row').filter({ hasText: 'QA room message from Alice' }).first().locator('.message-body > p').first()).toHaveText('QA room message from Alice')
   await auditMobileScreen(page, info, '09-room-chat')
   await auditMobileScreen(peer, info, '10-room-chat-peer')
 
@@ -293,7 +293,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   const friendRow = page.locator('.people-list .person-row').filter({ hasText: bob.username })
   await expect(friendRow).toBeVisible()
   await friendRow.getByRole('button', { name: 'Message' }).click()
-  await page.getByLabel('Private message').fill('QA private message from Alice')
+  await page.getByRole('textbox', { name: 'Private message', exact: true }).fill('QA private message from Alice')
   await page.getByRole('button', { name: 'Send private message' }).click()
   await expect(page.getByText('QA private message from Alice')).toBeVisible()
   await auditMobileScreen(page, info, '11-private-chat')
