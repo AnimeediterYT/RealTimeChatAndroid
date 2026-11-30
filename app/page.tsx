@@ -377,14 +377,17 @@ export default function Page() {
   useEffect(() => {
     if (!room || !user || !supabase) { setOnlineRoomUsers([]); return }
     let active = true
-    const refreshPresence = async () => {
-      const lastSeen = new Date().toISOString()
-      await supabase.from('room_presence').upsert({
-        room_id:room,user_id:user.id,
-        display_name:(user.is_anonymous?guestName:displayName).trim().slice(0,80)||'Member',
-        last_seen:lastSeen
-      },{onConflict:'room_id,user_id'})
-      await supabase.rpc('prune_room_presence',{p_room_id:room})
+    const refreshPresence = async (writeHeartbeat = true) => {
+      if (writeHeartbeat) {
+        const lastSeen = new Date().toISOString()
+        const { error: heartbeatError } = await supabase.from('room_presence').upsert({
+          room_id:room,user_id:user.id,
+          display_name:(user.is_anonymous?guestName:displayName).trim().slice(0,80)||'Member',
+          last_seen:lastSeen
+        },{onConflict:'room_id,user_id'})
+        if (heartbeatError || !active) return
+        await supabase.rpc('prune_room_presence',{p_room_id:room})
+      }
       const cutoff = new Date(Date.now()-90_000).toISOString()
       const { data } = await supabase.from('room_presence')
         .select('user_id').eq('room_id',room).gt('last_seen',cutoff)
@@ -393,13 +396,19 @@ export default function Page() {
     void refreshPresence()
     const heartbeat = window.setInterval(()=>void refreshPresence(),30_000)
     const channel = supabase.channel(`room-presence:${room}`)
-      .on('postgres_changes',{event:'*',schema:'public',table:'room_presence',filter:`room_id=eq.${room}`},()=>void refreshPresence())
+      // Realtime notifications are read-only; writing here would echo forever.
+      .on('postgres_changes',{event:'*',schema:'public',table:'room_presence',filter:`room_id=eq.${room}`},()=>void refreshPresence(false))
       .subscribe()
     return () => {
       active = false
       window.clearInterval(heartbeat)
       void supabase.removeChannel(channel)
-      void supabase.from('room_presence').delete().eq('room_id',room).eq('user_id',user.id)
+      // Do not issue a DELETE after Auth has already signed out.
+      void supabase.auth.getSession().then(({data}) => {
+        if (data.session?.user.id === user.id) {
+          return supabase.from('room_presence').delete().eq('room_id',room).eq('user_id',user.id)
+        }
+      })
       setOnlineRoomUsers([])
     }
   }, [room, user?.id, guestName, displayName])
