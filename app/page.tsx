@@ -20,7 +20,7 @@ type PrivateMessage = { id: string; conversation_id: string; sender_id: string; 
 type RoomMember = { user_id: string; display_name: string }
 type RoomChannel = { id: string; room_id: string; name: string; slug: string; channel_type: 'text'|'voice'|'stage'; position: number }
 type MessageReaction = { id: string; message_id: string; user_id: string; emoji: string; conversation_id?: string }
-const CHAT_EMOJIS = ['😀','😂','🥹','😍','🤔','👏','👍','❤️','🔥','🎉','💜','✨'] as const
+const CHAT_EMOJIS = ['👍','❤️','😂','😮','😢','🎉','🔥','💜','👏','✨'] as const
 
 const SHOP_CATEGORIES = [
   { id: 'avatar-decorations', label: 'Avatar decorations', subtitle: 'Small details around your avatar', names: ['Moonlit Halo','Prism Orbit','Violet Petals','Stardust Ring','Aurora Crest','Pixel Comet','Crystal Bloom','Solar Flare','Nebula Dust','Frosted Orbit','Rose Quartz','Midnight Crown','Lunar Ribbon','Iris Spark','Cloud Nine','Glitch Halo','Golden Hour','Holo Shards','Dreamcatcher','Eclipse Mark'] },
@@ -200,22 +200,29 @@ export default function Page() {
     const subscribedRooms = new Set<string>()
     const activeCode = roomOpen && activeView === 'chat' ? room : ''
     const loadUnread = async () => {
+      // Local saved-room history can outlive a session; only query rooms this user still belongs to.
+      const { data: memberships, error: membershipError } = await supabase.from('room_memberships')
+        .select('room_id').eq('user_id',user.id).in('room_id',savedRooms)
+      if (cancelled || membershipError) return
+      const joinedRooms = (memberships || []).map((membership) => membership.room_id)
+      setRoomUnreadCounts((previous) => Object.fromEntries(Object.entries(previous).filter(([code]) => joinedRooms.includes(code))))
+      if (joinedRooms.length === 0) return
       const { data: states, error } = await supabase.from('room_read_states')
-        .select('room_id,last_read_at').eq('user_id',user.id).in('room_id',savedRooms)
+        .select('room_id,last_read_at').eq('user_id',user.id).in('room_id',joinedRooms)
       if (cancelled || error) return
       const readMap:Record<string,string>={}
       for(const state of states||[])readMap[state.room_id]=state.last_read_at
       const now=new Date().toISOString()
-      for(const code of savedRooms)if(!readMap[code]){
+      for(const code of joinedRooms)if(!readMap[code]){
         readMap[code]=now
         await supabase.from('room_read_states').upsert({room_id:code,user_id:user.id,last_read_at:now,updated_at:now},{onConflict:'room_id,user_id'})
       }
-      if(activeCode){
+      if(activeCode && joinedRooms.includes(activeCode)){
         readMap[activeCode]=now
         await supabase.from('room_read_states').upsert({room_id:activeCode,user_id:user.id,last_read_at:now,updated_at:now},{onConflict:'room_id,user_id'})
         setRoomUnreadCounts((previous)=>({...previous,[activeCode]:0}))
       }
-      await Promise.all(savedRooms.map(async(code)=>{
+      await Promise.all(joinedRooms.map(async(code)=>{
         if(code===activeCode)return
         const {count,error:countError}=await supabase.from('chat_messages').select('id',{count:'exact',head:true})
           .eq('room_id',code).neq('sender_id',user.id).gt('created_at',readMap[code])
@@ -670,7 +677,7 @@ export default function Page() {
     setBusy('')
   }
   const sendRequest = async (target: Profile) => { if (!supabase || !user || busy) return; setBusy(target.id); setAuthError(''); const { error } = await supabase.from('friend_requests').insert({ sender_id: user.id, receiver_id: target.id, status: 'pending' }); if (error) setAuthError(error.code === '23505' ? 'A request already exists for this person.' : 'Could not send friend request. Please retry.'); await loadSocial(user); setBusy('') }
-  const requestAction = async (name: 'accept_friend_request' | 'reject_friend_request' | 'cancel_friend_request', id: string) => { if (!supabase || !user) return; setBusy(id); const { error } = await supabase.rpc(name, { p_request_id: id }); if (error) setAuthError(error.message); await loadSocial(user); setBusy('') }
+  const requestAction = async (name: 'accept_friend_request' | 'reject_friend_request' | 'cancel_friend_request', id: string) => { if (!supabase || !user) return; setBusy(id); const { error } = await supabase.rpc(name, { p_request_id: id }); if (error) setAuthError(error.message); else setRequests((previous) => previous.filter((request) => request.id !== id)); await loadSocial(user); if (!error) setRequests((previous) => previous.filter((request) => request.id !== id)); setBusy('') }
   const openPrivate = async (target: Profile) => { if (!supabase) return; setBusy(target.id); const { data, error } = await supabase.rpc('create_private_conversation', { p_other_user_id: target.id }); if (error) setAuthError(error.message); else { const next=data as PrivateConversation;setConversation(next);setConversations((prev)=>[next,...prev.filter((item)=>item.id!==next.id)]);setRoomOpen(false);setActiveView('chat') } setBusy('') }
   const uploadRoomAttachment = async (file?: File) => {
     if (!supabase || !user || !room || !file || busy) return
