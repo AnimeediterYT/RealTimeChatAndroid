@@ -223,6 +223,22 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await peer.getByRole('button', { name: 'Join server' }).click()
   await expect(peer.locator('.server-code-pill strong')).toHaveText(roomCode)
 
+  // Probe room-presence permissions independently so failures include PostgREST's reason.
+  const presenceClient = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    { auth: { autoRefreshToken: false, persistSession: false } },
+  )
+  const { data: presenceSession, error: presenceAuthError } = await presenceClient.auth.signInWithPassword({ email: bob.email, password: bob.password })
+  expect(presenceAuthError?.message, 'presence test authentication').toBeUndefined()
+  const { error: presenceUpsertError } = await presenceClient.from('room_presence').upsert({
+    room_id: roomCode, user_id: presenceSession.user.id, display_name: bob.displayName, last_seen: new Date().toISOString(),
+  }, { onConflict: 'room_id,user_id' })
+  expect(presenceUpsertError?.message, 'room presence upsert must pass RLS').toBeUndefined()
+  const { error: prunePresenceError } = await presenceClient.rpc('prune_room_presence', { p_room_id: roomCode })
+  expect(prunePresenceError?.message, 'room presence cleanup RPC must be callable').toBeUndefined()
+  await presenceClient.auth.signOut()
+
   await page.locator('.mobile-nav').getByRole('button', { name: 'Messages' }).click()
   await page.getByRole('textbox', { name: 'Room message', exact: true }).fill('QA room message from Alice')
   await page.getByRole('button', { name: 'Send room message' }).click()
