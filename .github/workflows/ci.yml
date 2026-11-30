@@ -73,8 +73,6 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: latest
-      - name: Start local Supabase stack
-        run: supabase start
       - name: Apply all migrations to a clean database
         run: supabase db reset
       - name: Run database security and collaboration tests
