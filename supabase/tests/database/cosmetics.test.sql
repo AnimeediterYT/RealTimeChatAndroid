@@ -1,14 +1,14 @@
 create extension if not exists pgtap with schema extensions;
 
 begin;
-select plan(23);
+select plan(24);
 
 select has_table('public','cosmetic_catalog','cosmetic catalogue exists');
 select has_table('public','user_cosmetic_inventory','per-account cosmetic inventory exists');
 select has_table('public','user_cosmetic_equipment','per-slot cosmetic equipment exists');
-select is((select count(*)::int from public.cosmetic_catalog),100,'catalogue contains all 100 cosmetics');
-select is((select count(*)::int from public.cosmetic_catalog where is_free),100,'all QA cosmetics are free');
-select is((select count(*)::int from public.cosmetic_catalog where category='bundles'),20,'catalogue contains 20 bundles');
+select is((select count(*)::int from public.cosmetic_catalog),125,'catalogue contains all 125 cosmetics');
+select is((select count(*)::int from public.cosmetic_catalog where is_free),125,'all QA cosmetics are free');
+select is((select count(*)::int from public.cosmetic_catalog where category='bundles'),25,'catalogue contains 25 bundles');
 select ok(not has_table_privilege('anon','public.user_cosmetic_inventory','SELECT'),'anon role cannot read cosmetic inventories');
 select ok(not has_table_privilege('anon','public.user_cosmetic_inventory','INSERT'),'anon role cannot add cosmetics');
 select ok(not has_table_privilege('anon','public.user_cosmetic_equipment','SELECT'),'anon role cannot read equipped cosmetics directly');
@@ -30,6 +30,10 @@ select lives_ok(
     values('10000000-0000-4000-8000-000000000014','profile-effect-01')$$,
   'registered user can collect a free cosmetic for their own account');
 select is((select count(*)::int from public.user_cosmetic_inventory),1,'owner can read their own cosmetic inventory');
+select lives_ok(
+  $update public.profiles set display_name_effect='holographic'
+    where id='10000000-0000-4000-8000-000000000014'$,
+  'registered user can save the new holographic name effect');
 
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000015',true);
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000015","role":"authenticated","is_anonymous":false}',true);
