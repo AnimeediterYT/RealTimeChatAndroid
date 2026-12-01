@@ -83,6 +83,7 @@ async function openDrawerItem(page: Page, label: string) {
 }
 
 test('complete mobile product journey and responsive visual audit', async ({ page, browser }, info) => {
+  test.skip(info.project.name === 'desktop-chromium', 'The desktop project runs the dedicated cosmetics visual audit.');
   const [alice, bob] = await qaUsers(info.project.name)
   const consoleErrors: string[] = []
   page.on('pageerror', (error) => consoleErrors.push(error.message))
@@ -425,3 +426,65 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   // Verify all tested journeys are free of uncaught client errors.
   expect(consoleErrors, 'uncaught browser errors').toEqual([])
 })
+
+
+test('desktop cosmetics studio, motion and name effects visual audit', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'Desktop-only cosmetics visual audit.');
+  const [alice] = await qaUsers(info.project.name);
+  const consoleErrors: string[] = [];
+  page.on('pageerror', (error) => consoleErrors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text());
+  });
+
+  await signUp(page, alice);
+  await page.addStyleTag({ content: `
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  ` });
+
+  await page.locator('.header-actions button[title="Shop"]').click();
+  await expect(page.getByRole('heading', { name: 'Your collection, your identity.', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Live profile preview' })).toBeVisible();
+  const categories = ['Avatar decorations', 'Profile effects', 'Profile frames', 'Nameplates', 'Bundles'];
+
+  for (const category of categories) {
+    await clickShopTab(page, category);
+    const firstCard = page.locator('.shop-item-card').first();
+    await expect(firstCard).toBeVisible();
+    const dimensions = await firstCard.evaluate((card) => ({
+      card: card.getBoundingClientRect().width,
+      preview: card.querySelector('.shop-real-preview-host')?.getBoundingClientRect().width || 0,
+    }));
+    expect(dimensions.preview, `${category}: desktop preview width`).toBeGreaterThan(dimensions.card * 0.65);
+    await page.screenshot({ path: info.outputPath(`desktop-shop-${category.toLowerCase().replace(/\\s+/g, '-')}.png`), fullPage: true });
+  }
+
+  await clickShopTab(page, 'Profile effects');
+  const effectCard = page.locator('.shop-item-card').first();
+  await effectCard.getByRole('button', { name: /Preview/ }).click();
+  await expect(effectCard).toHaveAttribute('class', /is-previewing/);
+  await expect(effectCard.getByRole('button', { name: /Preview/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.shop-studio-effect-layer')).toBeVisible();
+  const motion = await page.locator('.shop-studio-effect-layer .cosmetic-effect-rings').evaluate((element) => getComputedStyle(element).animationName);
+  expect(motion, 'profile effect should resolve to a named motion preset').toMatch(/^bubble-/);
+  await page.locator('.shop-studio-profile').screenshot({ path: info.outputPath('desktop-live-profile-effect.png') });
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const reducedMotion = await page.locator('.shop-studio-effect-layer .cosmetic-effect-rings').evaluate((element) => getComputedStyle(element).animationName);
+  expect(reducedMotion, 'reduced-motion preference must disable decorative motion').toBe('none');
+  await page.screenshot({ path: info.outputPath('desktop-shop-reduced-motion.png'), fullPage: true });
+
+  await page.locator('.header-actions button[title="Settings"]').click();
+  await page.getByRole('button', { name: /Profile customisation/i }).click();
+  await expect(page.getByRole('heading', { name: 'Profile and settings', exact: true })).toBeVisible();
+  await page.getByLabel('Name effect').selectOption('holographic');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.locator('.profile-display-name')).toHaveClass(/effect-holographic/);
+  await page.screenshot({ path: info.outputPath('desktop-profile-holographic-name.png'), fullPage: true });
+  expect(consoleErrors, 'desktop cosmetics journey browser errors').toEqual([]);
+});
