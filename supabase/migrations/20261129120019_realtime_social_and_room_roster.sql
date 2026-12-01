@@ -16,6 +16,7 @@ revoke all on function private.is_room_member(text) from public, anon;
 grant execute on function private.is_room_member(text) to authenticated;
 
 drop policy if exists room_memberships_select_self on public.room_memberships;
+drop policy if exists room_memberships_select_room_members on public.room_memberships;
 create policy room_memberships_select_room_members
 on public.room_memberships for select to authenticated
 using (private.is_room_member(room_id));
