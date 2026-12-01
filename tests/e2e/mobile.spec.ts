@@ -19,7 +19,7 @@ async function qaUsers(projectName: string): Promise<QaUser[]> {
 async function signUp(page: Page, user: QaUser) {
   await page.goto('/')
   await expect(page.locator('.auth-card')).toBeVisible()
-  await page.getByLabel('Display name').fill(user.displayName)
+  await page.getByRole('textbox', { name: 'Display name', exact: true }).fill(user.displayName)
   await page.getByLabel('Username').fill(user.username)
   await page.getByLabel('Email').fill(user.email)
   await page.getByLabel('Password').fill(user.password)
@@ -184,7 +184,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await expect(page.locator('.profile-edit-frame')).toBeVisible()
   await expect(page.locator('.profile-edit-avatar-art')).toBeVisible()
   await expect(page.locator('.profile-edit-nameplate svg')).toBeVisible()
-  await page.getByLabel('Display name').fill('QA Alice Mobile')
+  await page.getByRole('textbox', { name: 'Display name', exact: true }).fill('QA Alice Mobile')
   await page.getByLabel('About me').fill('Mobile QA profile update.')
   await page.getByLabel('Profile primary colour').fill('#6d5ce7')
   await page.getByLabel('Profile accent colour').fill('#79e7f1')
@@ -194,7 +194,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await page.locator('.profile-banner-upload input[type="file"]').setInputFiles({ name: 'qa-profile-banner.png', mimeType: 'image/png', buffer: bannerPng })
   await expect(page.locator('.profile-banner-upload')).toContainText('Change banner')
   await page.getByRole('button', { name: 'Save changes' }).click()
-  await expect(page.getByLabel('Display name')).toHaveValue('QA Alice Mobile')
+  await expect(page.getByRole('textbox', { name: 'Display name', exact: true })).toHaveValue('QA Alice Mobile')
   await expect(page.getByLabel('Profile primary colour')).toHaveValue('#6d5ce7')
   await auditMobileScreen(page, info, '07-profile')
 
