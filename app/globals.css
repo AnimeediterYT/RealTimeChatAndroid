@@ -1118,3 +1118,34 @@ html,body{background:#0d1020;color:#e8eaf4}
   border-radius:inherit;opacity:.95;pointer-events:none;
 }
 .profile-mini>:not(.profile-mini-effect):not(.profile-mini-frame):not(.profile-mini-cover){position:relative;z-index:1}
+
+/* Product-card previews give each cosmetic room to read at shop scale. */
+.shop-real-preview-host{padding:14px 12px 10px}
+.shop-real-preview{min-height:218px;border-radius:15px}
+.shop-real-cover{height:76px;padding:16px 16px}
+.shop-real-cover span{font-size:10px}
+.shop-real-body{gap:13px;padding:0 16px 18px}
+.shop-real-avatar-wrap{flex-basis:66px;width:66px;height:66px;margin-top:-25px}
+.shop-real-avatar{width:66px;height:66px;border-radius:19px;font-size:26px}
+.shop-real-avatar-art{inset:-14px}
+.shop-real-identity{padding-top:8px}
+.shop-real-name-wrap{padding:3px 6px}
+.shop-real-name-wrap strong{font-size:14px}
+.shop-real-identity>small{font-size:10px}
+.shop-real-identity>p{font-size:10px;margin-top:9px}
+.shop-real-status{right:14px;bottom:15px;font-size:8px}
+.shop-real-caption{font-size:7px}
+.shop-item-card .shop-real-preview-host{min-height:238px}
+.shop-item-card .shop-real-preview{min-height:218px}
+@media(max-width:700px){
+ .shop-real-preview-host{padding:12px 10px 8px}
+ .shop-real-preview{min-height:205px}
+ .shop-real-cover{height:68px}
+ .shop-real-body{gap:10px;padding:0 12px 15px}
+ .shop-real-avatar-wrap{flex-basis:58px;width:58px;height:58px;margin-top:-22px}
+ .shop-real-avatar{width:58px;height:58px;font-size:23px}
+ .shop-real-name-wrap strong{font-size:12px}
+ .shop-real-identity>p{font-size:9px}
+ .shop-item-card .shop-real-preview-host{min-height:225px}
+ .shop-item-card .shop-real-preview{min-height:205px}
+}
