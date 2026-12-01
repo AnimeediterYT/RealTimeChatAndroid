@@ -311,7 +311,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await auditMobileScreen(page, info, '09-room-chat')
   await auditMobileScreen(peer, info, '10-room-chat-peer')
 
-  // Reactions and attachment picker are exercised without touching production data.
+  // Reactions and attachment picker are exercised without touching production data; attachment metadata must remain unique.
   await page.getByRole('button', { name: 'Add reaction' }).last().click()
   await expect(page.getByRole('group', { name: 'Choose a reaction' })).toBeVisible()
   await page.getByRole('group', { name: 'Choose a reaction' }).getByRole('button').first().click()
