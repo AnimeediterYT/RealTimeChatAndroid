@@ -141,6 +141,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   ]
   for (const category of categories) {
     await clickShopTab(page, category)
+    await expect(page.locator('.shop-item-card')).toHaveCount(25)
     await expect(page.locator('.shop-item-card').first()).toBeVisible()
     const firstCard = page.locator('.shop-item-card').first()
     const previewWidths = await firstCard.evaluate((card) => ({
@@ -148,7 +149,15 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
       preview: card.querySelector('.shop-real-preview-host')?.getBoundingClientRect().width || 0,
     }))
     expect(previewWidths.preview, `${category}: full-profile preview is too narrow on mobile`).toBeGreaterThan(previewWidths.card * 0.75)
-    await auditMobileScreen(page, info, `shop-${category.toLowerCase().replace(/\s+/g, '-')}`)
+    await auditMobileScreen(page, info, `shop-${category.toLowerCase().replace(/\\s+/g, '-')}`)
+    if (category === 'Profile effects') {
+      await firstCard.getByRole('button', { name: /Preview/ }).click()
+      await expect(firstCard).toHaveClass(/is-previewing/)
+      await expect(firstCard.getByRole('button', { name: /Preview/ })).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.locator('.shop-studio-effect-layer')).toBeVisible()
+      await page.screenshot({ path: info.outputPath('mobile-live-profile-effect.png'), fullPage: true })
+      await firstCard.getByRole('button', { name: /Preview/ }).click()
+    }
   }
 
   for (const category of ['Avatar decorations', 'Profile effects', 'Profile frames', 'Nameplates']) {
@@ -454,6 +463,7 @@ test('desktop cosmetics studio, motion and name effects visual audit', async ({ 
 
   for (const category of categories) {
     await clickShopTab(page, category);
+    await expect(page.locator('.shop-item-card')).toHaveCount(25);
     const firstCard = page.locator('.shop-item-card').first();
     await expect(firstCard).toBeVisible();
     const dimensions = await firstCard.evaluate((card) => ({
