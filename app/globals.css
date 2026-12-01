@@ -1151,6 +1151,10 @@ html,body{background:#0d1020;color:#e8eaf4}
 }
 
 
+/* Soft Radiance keeps its orbit lines behind profile text rather than competing with it. */
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v1 .cosmetic-effect-rings { opacity: .42; }
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v1 .cosmetic-effect-ribbons { opacity: .32; }
+
 /* Cosmetic motion system v2: distinct, restrained motion signatures per effect family. */
 .cosmetic-artwork-profile-effects.cosmetic-artwork-v1 .cosmetic-effect-rings,
 .cosmetic-artwork-profile-effects.cosmetic-artwork-v6 .cosmetic-effect-rings,

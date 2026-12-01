@@ -484,6 +484,11 @@ test('desktop cosmetics studio, motion and name effects visual audit', async ({ 
   await expect(effectCard).toHaveAttribute('class', /is-previewing/);
   await expect(effectCard.getByRole('button', { name: /Preview/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.shop-studio-effect-layer')).toBeVisible();
+  const softRingsOpacity = await page.locator('.shop-studio-effect-layer .cosmetic-effect-rings').evaluate((element) => Number(getComputedStyle(element).opacity));
+  const softRibbonsOpacity = await page.locator('.shop-studio-effect-layer .cosmetic-effect-ribbons').evaluate((element) => Number(getComputedStyle(element).opacity));
+  expect(softRingsOpacity, 'Soft Radiance rings should stay subtle behind profile text').toBeLessThan(0.5);
+  expect(softRibbonsOpacity, 'Soft Radiance ribbons should stay subtle behind profile text').toBeLessThan(0.4);
+  await expect(effectCard.locator('.shop-real-caption span')).toHaveCount(0);
   const motion = await page.locator('.shop-studio-effect-layer .cosmetic-effect-rings').evaluate((element) => getComputedStyle(element).animationName);
   expect(motion, 'profile effect should resolve to a named motion preset').toMatch(/^bubble-/);
   await page.locator('.shop-studio-profile').screenshot({ path: info.outputPath('desktop-live-profile-effect.png') });
