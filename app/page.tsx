@@ -12,7 +12,7 @@ const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = { room_message
 const SAVED_ROOMS_STORAGE_KEY = 'bubble_saved_rooms:v1'
 const LEGACY_SAVED_ROOMS_STORAGE_KEY = 'bubble_saved_rooms'
 type RoomAttachment = { id: string; message_id: string; room_id: string; storage_path: string; file_name: string; mime_type: string; size_bytes: number }
-type Profile = { id: string; username: string; display_name: string; bio: string; avatar_url?: string | null }
+type Profile = { id: string; username: string; display_name: string; bio: string; avatar_url?: string | null; profile_banner_url?: string | null; profile_primary_color?: string | null; profile_accent_color?: string | null; display_name_font?: string | null; display_name_effect?: string | null }
 type FriendRequest = { id: string; sender_id: string; receiver_id: string; status: string; created_at: string }
 type Friendship = { id: string; user_a: string; user_b: string }
 type PrivateConversation = { id: string; user_a: string; user_b: string }
@@ -271,16 +271,16 @@ export default function Page() {
     }
     setSocialLoading(true); setSocialError('')
     const [me, req, friends, people, recentConversations] = await Promise.all([
-      supabase.from('profiles').select('id,username,display_name,bio,avatar_url').eq('id', current.id).maybeSingle(),
+      supabase.from('profiles').select('id,username,display_name,bio,avatar_url,profile_banner_url,profile_primary_color,profile_accent_color,display_name_font,display_name_effect').eq('id', current.id).maybeSingle(),
       supabase.from('friend_requests').select('id,sender_id,receiver_id,status,created_at').or(`sender_id.eq.${current.id},receiver_id.eq.${current.id}`).eq('status', 'pending'),
       supabase.from('friendships').select('id,user_a,user_b').or(`user_a.eq.${current.id},user_b.eq.${current.id}`),
-      supabase.from('public_profiles').select('id,username,display_name,bio,avatar_url').neq('id', current.id).order('username').limit(200),
+      supabase.from('public_profiles').select('id,username,display_name,bio,avatar_url,profile_banner_url,profile_primary_color,profile_accent_color,display_name_font,display_name_effect').neq('id', current.id).order('username').limit(200),
       supabase.from('private_conversations').select('id,user_a,user_b').or(`user_a.eq.${current.id},user_b.eq.${current.id}`).order('created_at',{ascending:false}).limit(50),
     ])
     setDisplayName(me.data?.display_name || current.user_metadata?.display_name || '')
     setUsername(me.data?.username || current.user_metadata?.username || '')
     setBio(me.data?.bio || '')
-    setAvatarUrl(me.data?.avatar_url || ''); setDecoration(String(current.user_metadata?.profile_decoration || localStorage.getItem('bubble_profile_decoration') || 'none'))
+    setAvatarUrl(me.data?.avatar_url || ''); setProfileBannerUrl(me.data?.profile_banner_url || ''); setProfilePrimaryColor(me.data?.profile_primary_color || '#5865f2'); setProfileAccentColor(me.data?.profile_accent_color || '#bca7ff'); setDisplayNameFont(me.data?.display_name_font || 'default'); setDisplayNameEffect(me.data?.display_name_effect || 'none'); setDecoration(String(current.user_metadata?.profile_decoration || localStorage.getItem('bubble_profile_decoration') || 'none'))
     if (me.error || req.error || friends.error || people.error || recentConversations.error) setSocialError('Could not load your social data. Please retry.')
     setConversations((recentConversations.data||[]) as PrivateConversation[])
     setProfiles((people.data || []) as Profile[]); setRequests((req.data || []) as FriendRequest[]); setFriendships((friends.data || []) as Friendship[]); setSocialLoading(false)
@@ -687,16 +687,9 @@ export default function Page() {
     setBusy('profile'); setAuthError('')
     const { error: profileError } = await supabase.from('profiles').upsert({
       id: user.id, username: username.trim().toLowerCase(), display_name: displayName.trim(),
-      bio: bio.trim(), avatar_url: avatarUrl || null,
+      bio: bio.trim(), avatar_url: avatarUrl || null, profile_banner_url: profileBannerUrl || null, profile_primary_color: profilePrimaryColor, profile_accent_color: profileAccentColor, display_name_font: displayNameFont, display_name_effect: displayNameEffect,
     })
-    const { error: metadataError } = await supabase.auth.updateUser({ data: {
-      profile_banner_url: profileBannerUrl || null,
-      profile_primary_color: profilePrimaryColor,
-      profile_accent_color: profileAccentColor,
-      display_name_font: displayNameFont,
-      display_name_effect: displayNameEffect,
-    } })
-    if (profileError || metadataError) setAuthError(profileError?.code === '23505' ? 'That username is already taken.' : 'Could not save every profile change. Please retry.')
+    if (profileError) setAuthError(profileError?.code === '23505' ? 'That username is already taken.' : 'Could not save every profile change. Please retry.')
     else await loadSocial(user)
     setBusy('')
   }
