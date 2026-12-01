@@ -17,7 +17,7 @@ export default async function globalSetup() {
   const password = `BubbleQA!${randomUUID().slice(0, 12)}`
   const users: Array<{ id?: string; email: string; password: string; username: string; displayName: string; project: string }> = []
 
-  for (const project of ['android', 'iphone']) {
+  for (const project of ['android', 'iphone', 'desktop']) {
     for (const role of ['alice', 'bob']) {
       const username = `qa_${role}_${project}_${runId}`
       const email = `${username}@bubble.local`
