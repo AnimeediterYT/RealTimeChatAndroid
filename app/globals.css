@@ -1186,7 +1186,16 @@ html,body{background:#0d1020;color:#e8eaf4}
 .cosmetic-artwork-profile-effects .cosmetic-effect-ribbons,
 .cosmetic-artwork-profile-effects .cosmetic-particles {
   transform-box: fill-box;
-  will-change: transform, opacity;
+}
+.cosmetic-artwork-profile-effects .cosmetic-effect-ribbons {
+  animation: bubble-aurora-sweep 7s ease-in-out infinite alternate;
+}
+.cosmetic-artwork-profile-effects .cosmetic-frame-sparkles {
+  animation: bubble-sparkle-soft 2.8s ease-in-out infinite;
+}
+@keyframes bubble-sparkle-soft {
+  0%,100% { opacity: .62; }
+  50% { opacity: 1; }
 }
 @keyframes bubble-cosmic-orbit {
   from { transform: rotate(0deg) scale(.96); opacity: .62; }
@@ -1220,7 +1229,7 @@ html,body{background:#0d1020;color:#e8eaf4}
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent !important;
-  animation: bubble-name-shimmer 4.5s ease-in-out infinite;
+  animation: none;
 }
 .profile-display-name.effect-pulse {
   animation: bubble-name-pulse 3.2s ease-in-out infinite;
@@ -1232,18 +1241,11 @@ html,body{background:#0d1020;color:#e8eaf4}
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent !important;
-  animation: bubble-name-hologram 7s linear infinite;
-}
-@keyframes bubble-name-shimmer {
-  0%,20% { background-position: 100% 0; }
-  80%,100% { background-position: -120% 0; }
+  animation: none;
 }
 @keyframes bubble-name-pulse {
   0%,100% { transform: scale(1); text-shadow: 0 0 0 transparent; }
   50% { transform: scale(1.025); text-shadow: 0 0 12px currentColor; }
-}
-@keyframes bubble-name-hologram {
-  to { background-position: 260% 0; }
 }
 
 /* Selected preview is separate from equipped state and remains keyboard-visible. */
@@ -1256,18 +1258,12 @@ html,body{background:#0d1020;color:#e8eaf4}
   outline-offset: -3px;
   border-radius: 12px;
 }
-.shop-studio-profile .cosmetic-artwork {
-  contain: layout paint;
-}
 @media(prefers-reduced-motion:reduce) {
   .cosmetic-artwork-profile-effects .cosmetic-effect-rings,
   .cosmetic-artwork-profile-effects .cosmetic-effect-ribbons,
   .cosmetic-artwork-profile-effects .cosmetic-particles,
-  .profile-display-name.effect-shimmer,
-  .profile-display-name.effect-pulse,
-  .profile-display-name.effect-holographic {
+  .profile-display-name.effect-pulse {
     animation: none !important;
-    will-change: auto;
   }
 }
 @media(max-width:700px) {
