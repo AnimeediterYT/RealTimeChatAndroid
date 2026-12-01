@@ -503,6 +503,7 @@ test('desktop cosmetics studio, motion and name effects visual audit', async ({ 
   await page.locator('.header-actions button[title="Settings"]').click();
   await page.getByRole('button', { name: /Profile customisation/i }).click();
   await expect(page.getByRole('heading', { name: 'Profile and settings', exact: true })).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.getByLabel('Display name effect').selectOption('shimmer');
   const shimmerMotion = await page.locator('.profile-display-name').evaluate((element) => getComputedStyle(element).animationName);
   expect(shimmerMotion, 'shimmer name effect should animate').toBe('bubble-name-shimmer');
