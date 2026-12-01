@@ -1244,8 +1244,8 @@ html,body{background:#0d1020;color:#e8eaf4}
   animation: none;
 }
 @keyframes bubble-name-pulse {
-  0%,100% { transform: scale(1); text-shadow: 0 0 0 transparent; }
-  50% { transform: scale(1.025); text-shadow: 0 0 12px currentColor; }
+  0%,100% { transform: scale(1); opacity: .94; }
+  50% { transform: scale(1.025); opacity: 1; }
 }
 
 /* Selected preview is separate from equipped state and remains keyboard-visible. */
