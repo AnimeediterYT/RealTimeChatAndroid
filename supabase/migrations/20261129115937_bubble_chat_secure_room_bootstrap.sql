@@ -415,7 +415,7 @@ using (
 drop function if exists public.create_chat_room(text);
 drop function if exists public.join_chat_room(text);
 
-create function public.create_chat_room(p_room_id text, p_display_name text default null)
+create or replace function public.create_chat_room(p_room_id text, p_display_name text default null)
 returns text
 language plpgsql
 security definer
@@ -446,7 +446,7 @@ begin
 end;
 $$;
 
-create function public.join_chat_room(p_room_id text, p_display_name text default null)
+create or replace function public.join_chat_room(p_room_id text, p_display_name text default null)
 returns text
 language plpgsql
 security definer
