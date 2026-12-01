@@ -11,7 +11,7 @@ type QaUser = {
 }
 
 async function qaUsers(projectName: string): Promise<QaUser[]> {
-  const project = projectName === 'android-chrome' ? 'android' : 'iphone'
+  const project = projectName === 'android-chrome' ? 'android' : projectName === 'desktop-chromium' ? 'desktop' : 'iphone'
   const users = JSON.parse(await readFile('test-results/qa-users.json', 'utf8')) as (QaUser & { project: string })[]
   return users.filter((user) => user.project === project)
 }
