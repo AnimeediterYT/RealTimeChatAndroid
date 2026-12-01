@@ -1110,3 +1110,11 @@ html,body{background:#0d1020;color:#e8eaf4}
  .profile-color-row,.profile-style-row{gap:9px}
  .profile-banner-upload{align-items:flex-start;flex-direction:column}
 }
+
+.profile-mini{border:1px solid var(--profile-accent,#59638a)}
+.profile-mini-cover{
+  position:absolute;top:0;left:0;right:0;height:76px;z-index:0;
+  background-size:cover;background-position:center;
+  border-radius:inherit;opacity:.95;pointer-events:none;
+}
+.profile-mini>:not(.profile-mini-effect):not(.profile-mini-frame):not(.profile-mini-cover){position:relative;z-index:1}
