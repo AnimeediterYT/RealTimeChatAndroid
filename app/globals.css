@@ -1149,3 +1149,129 @@ html,body{background:#0d1020;color:#e8eaf4}
  .shop-item-card .shop-real-preview-host{min-height:225px}
  .shop-item-card .shop-real-preview{min-height:205px}
 }
+
+
+/* Cosmetic motion system v2: distinct, restrained motion signatures per effect family. */
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v1 .cosmetic-effect-rings,
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v6 .cosmetic-effect-rings,
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v11 .cosmetic-effect-rings,
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v16 .cosmetic-effect-rings {
+  animation: bubble-cosmic-orbit 8s linear infinite;
+}
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v2 .cosmetic-effect-ribbons,
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v7 .cosmetic-effect-ribbons,
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v12 .cosmetic-effect-ribbons,
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v17 .cosmetic-effect-ribbons {
+  animation: bubble-nebula-flow 6s ease-in-out infinite alternate;
+}
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v3 .cosmetic-effect-rings,
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v8 .cosmetic-effect-rings,
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v13 .cosmetic-effect-rings,
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v18 .cosmetic-effect-rings {
+  animation: bubble-prism-ripple 4.8s ease-in-out infinite;
+}
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v4 .cosmetic-effect-ribbons,
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v9 .cosmetic-effect-ribbons,
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v14 .cosmetic-effect-ribbons,
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v19 .cosmetic-effect-ribbons {
+  animation: bubble-aurora-sweep 7.5s ease-in-out infinite alternate;
+}
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v5 .cosmetic-particles,
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v10 .cosmetic-particles,
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v15 .cosmetic-particles,
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v20 .cosmetic-particles {
+  animation: bubble-stardust-drift 3.6s ease-in-out infinite;
+}
+.cosmetic-artwork-profile-effects .cosmetic-effect-rings,
+.cosmetic-artwork-profile-effects .cosmetic-effect-ribbons,
+.cosmetic-artwork-profile-effects .cosmetic-particles {
+  transform-box: fill-box;
+  will-change: transform, opacity;
+}
+@keyframes bubble-cosmic-orbit {
+  from { transform: rotate(0deg) scale(.96); opacity: .62; }
+  50% { opacity: 1; }
+  to { transform: rotate(360deg) scale(1.04); opacity: .62; }
+}
+@keyframes bubble-nebula-flow {
+  from { transform: translate3d(-5px,4px,0) skewY(-2deg); }
+  to { transform: translate3d(6px,-5px,0) skewY(2deg); }
+}
+@keyframes bubble-prism-ripple {
+  0%,100% { transform: scale(.88); opacity: .48; }
+  50% { transform: scale(1.12); opacity: 1; }
+}
+@keyframes bubble-aurora-sweep {
+  from { transform: translate3d(-7px,5px,0) rotate(-3deg); }
+  to { transform: translate3d(7px,-5px,0) rotate(3deg); }
+}
+@keyframes bubble-stardust-drift {
+  0%,100% { transform: translate3d(0,0,0); opacity: .72; }
+  50% { transform: translate3d(0,-10px,0); opacity: 1; }
+}
+
+/* Name treatments are deliberately subtle so names remain readable. */
+.profile-display-name.effect-neon {
+  text-shadow: 0 0 2px currentColor, 0 0 10px currentColor, 0 0 20px color-mix(in srgb,currentColor 55%,transparent);
+}
+.profile-display-name.effect-shimmer {
+  background: linear-gradient(105deg,currentColor 12%,#fff 35%,#bca7ff 52%,currentColor 72%);
+  background-size: 220% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent !important;
+  animation: bubble-name-shimmer 4.5s ease-in-out infinite;
+}
+.profile-display-name.effect-pulse {
+  animation: bubble-name-pulse 3.2s ease-in-out infinite;
+  transform-origin: left center;
+}
+.profile-display-name.effect-holographic {
+  background: linear-gradient(100deg,#bca7ff,#83e7f2,#f4b7dd,#bca7ff);
+  background-size: 260% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent !important;
+  animation: bubble-name-hologram 7s linear infinite;
+}
+@keyframes bubble-name-shimmer {
+  0%,20% { background-position: 100% 0; }
+  80%,100% { background-position: -120% 0; }
+}
+@keyframes bubble-name-pulse {
+  0%,100% { transform: scale(1); text-shadow: 0 0 0 transparent; }
+  50% { transform: scale(1.025); text-shadow: 0 0 12px currentColor; }
+}
+@keyframes bubble-name-hologram {
+  to { background-position: 260% 0; }
+}
+
+/* Selected preview is separate from equipped state and remains keyboard-visible. */
+.shop-item-card.is-previewing {
+  border-color: #9a8df8;
+  box-shadow: 0 0 0 2px #9a8df833, 0 14px 32px #070b1b66;
+}
+.shop-item-card .shop-preview-button:focus-visible {
+  outline: 2px solid #c0b7ff;
+  outline-offset: -3px;
+  border-radius: 12px;
+}
+.shop-studio-profile .cosmetic-artwork {
+  contain: layout paint;
+}
+@media(prefers-reduced-motion:reduce) {
+  .cosmetic-artwork-profile-effects .cosmetic-effect-rings,
+  .cosmetic-artwork-profile-effects .cosmetic-effect-ribbons,
+  .cosmetic-artwork-profile-effects .cosmetic-particles,
+  .profile-display-name.effect-shimmer,
+  .profile-display-name.effect-pulse,
+  .profile-display-name.effect-holographic {
+    animation: none !important;
+    will-change: auto;
+  }
+}
+@media(max-width:700px) {
+  .shop-studio { grid-template-columns: minmax(0,1fr); }
+  .shop-studio-profile { width: 100%; }
+  .shop-item-card.is-previewing { box-shadow: 0 0 0 2px #9a8df833; }
+}
