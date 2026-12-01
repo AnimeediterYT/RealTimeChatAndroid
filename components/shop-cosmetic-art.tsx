@@ -10,6 +10,7 @@ const palettes = [
   ['#f1b8ed','#a64d9c','#ffe4fa'],['#a4d5ff','#347da9','#e1f5ff'],['#d7e4ff','#6c82b2','#f2f6ff'],['#b7f28b','#5d9b37','#edffdb'],
   ['#ff8fa6','#bd435d','#ffe2e8'],['#c4c9db','#67738c','#f5f7ff'],['#c4a4ff','#7448b5','#f0e4ff'],['#9ee7e1','#378e8a','#e0fffb'],
   ['#ffc1a1','#b75e3c','#ffeadf'],['#a4b5ff','#5365c6','#e8ebff'],['#f1a7d8','#a54283','#ffe3f4'],['#e9d6a6','#9b7838','#fff4d6'],
+  ['#d6b8ff','#7b4ec7','#f4eaff'],['#8fe8e2','#278e91','#e0fffb'],['#ffd59a','#bd7532','#fff1d1'],['#ffaec4','#bb5277','#ffe6ef'],['#a8b8ff','#4e61b8','#e7edff'],
 ] as const
 
 const ornaments = [
@@ -33,6 +34,11 @@ const ornaments = [
   'M90 8 L122 52 L165 50 L130 88 L150 135 L103 112 L75 160 L68 110 L20 92 L60 65 L52 25Z',
   'M90 8 C122 40 148 43 160 90 C121 87 111 118 90 160 C69 118 59 87 20 90 C32 43 58 40 90 8Z',
   'M90 8 L108 40 L146 28 L128 66 L160 90 L128 114 L146 152 L108 140 L90 172 L72 140 L34 152 L52 114 L20 90 L52 66 L34 28 L72 40Z',
+  'M90 6 Q104 38 138 24 L119 58 Q158 66 166 96 L124 104 Q116 140 90 174 Q64 140 56 104 L14 96 Q22 66 61 58 L42 24 Q76 38 90 6Z',
+  'M90 8 C112 30 144 28 158 58 C132 70 148 104 166 122 C130 118 112 140 90 172 C68 140 50 118 14 122 C32 104 48 70 22 58 C36 28 68 30 90 8Z',
+  'M90 8 L104 46 L144 30 L124 68 L164 90 L124 112 L144 150 L104 134 L90 172 L76 134 L36 150 L56 112 L16 90 L56 68 L36 30 L76 46Z',
+  'M90 8 Q120 36 158 42 Q126 72 150 104 Q116 104 90 170 Q64 104 30 104 Q54 72 22 42 Q60 36 90 8Z',
+  'M90 8 C116 36 148 44 160 80 C132 88 124 118 90 170 C56 118 48 88 20 80 C32 44 64 36 90 8Z',
 ] as const
 
 function Star({x,y,size=7}:{x:number;y:number;size?:number}) {
@@ -40,7 +46,7 @@ function Star({x,y,size=7}:{x:number;y:number;size?:number}) {
 }
 
 export function ShopCosmeticArt({category,index=0,name='',className=''}:{category:CosmeticCategory;index?:number;name?:string;className?:string}) {
-  const safeIndex=((index%20)+20)%20
+  const safeIndex=((index%25)+25)%25
   const [a,b,c]=palettes[safeIndex]
   const id=`cosmetic-${category}-${safeIndex}-${useId().replace(/:/g,'')}`
   const frame=category==='profile-frames', avatar=category==='avatar-decorations', effect=category==='profile-effects', plate=category==='nameplates', bundle=category==='bundles'
