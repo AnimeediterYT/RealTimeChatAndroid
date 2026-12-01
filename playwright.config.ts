@@ -32,6 +32,10 @@ export default defineConfig({
       name: 'iphone-safari',
       use: { ...devices['iPhone 13'], browserName: 'webkit' },
     },
+    {
+      name: 'desktop-chromium',
+      use: { ...devices['Desktop Chrome'], browserName: 'chromium', viewport: { width: 1440, height: 1000 } },
+    },
   ],
   webServer: {
     command: 'node scripts/serve-static.mjs',
