@@ -460,6 +460,9 @@ test('desktop cosmetics studio, motion and name effects visual audit', async ({ 
   await page.locator('.header-actions button[title="Shop"]').click();
   await expect(page.getByRole('heading', { name: 'Your collection, your identity.', exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Live profile preview' })).toBeVisible();
+  await expect(page.locator('.shop-category-tabs [role="tab"]')).toHaveCount(6);
+  const desktopTabsFit = await page.locator('.shop-category-tabs').evaluate((element) => element.scrollWidth <= element.clientWidth + 1);
+  expect(desktopTabsFit, 'desktop category tabs should wrap rather than clip').toBe(true);
   const categories = ['Avatar decorations', 'Profile effects', 'Profile frames', 'Nameplates', 'Bundles'];
 
   for (const category of categories) {
