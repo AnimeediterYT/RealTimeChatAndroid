@@ -138,6 +138,6 @@ export function ShopCosmeticPreview({category,index=0,name=''}:{category:Cosmeti
     </div>
     {showEffect&&<div className="shop-real-effect"><ShopCosmeticArt category="profile-effects" index={index} name={label+" profile effect"}/></div>}
     {showFrame&&<div className="shop-real-frame"><ShopCosmeticArt category="profile-frames" index={index} name={label+" profile frame"}/></div>}
-    <div className="shop-real-caption">PROFILE PREVIEW <span>{isBundle?'COMPLETE LOOK':category.replace(/-/g,' ').toUpperCase()}</span></div>
+    <div className="shop-real-caption">PROFILE PREVIEW {isBundle && <span>COMPLETE LOOK</span>}</div>
   </div>
 }

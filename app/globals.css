@@ -1243,10 +1243,11 @@ html,body{background:#0d1020;color:#e8eaf4}
 .profile-display-name.effect-shimmer {
   background: linear-gradient(105deg,#bca7ff 12%,#fff 35%,#8ee6f2 52%,#dca9f4 72%);
   background-size: 220% 100%;
+  background-position: 100% 50%;
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent !important;
-  animation: none;
+  animation: bubble-name-shimmer 4.6s ease-in-out infinite;
 }
 .profile-display-name.effect-pulse {
   animation: bubble-name-pulse 3.2s ease-in-out infinite;
@@ -1259,6 +1260,10 @@ html,body{background:#0d1020;color:#e8eaf4}
   -webkit-background-clip: text;
   color: transparent !important;
   animation: none;
+}
+@keyframes bubble-name-shimmer {
+  0%,15% { background-position: 100% 50%; }
+  85%,100% { background-position: 0% 50%; }
 }
 @keyframes bubble-name-pulse {
   0%,100% { transform: scale(1); opacity: .94; }
@@ -1279,7 +1284,8 @@ html,body{background:#0d1020;color:#e8eaf4}
   .cosmetic-artwork-profile-effects .cosmetic-effect-rings,
   .cosmetic-artwork-profile-effects .cosmetic-effect-ribbons,
   .cosmetic-artwork-profile-effects .cosmetic-particles,
-  .profile-display-name.effect-pulse {
+  .profile-display-name.effect-pulse,
+  .profile-display-name.effect-shimmer {
     animation: none !important;
   }
 }

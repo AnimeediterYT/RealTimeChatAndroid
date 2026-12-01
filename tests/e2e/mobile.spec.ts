@@ -488,6 +488,12 @@ test('desktop cosmetics studio, motion and name effects visual audit', async ({ 
   expect(motion, 'profile effect should resolve to a named motion preset').toMatch(/^bubble-/);
   await page.locator('.shop-studio-profile').screenshot({ path: info.outputPath('desktop-live-profile-effect.png') });
   await page.screenshot({ path: info.outputPath('desktop-shop-profile-effect-selected.png'), fullPage: true });
+  const finalEffectCard = page.locator('.shop-item-card').last();
+  await finalEffectCard.getByRole('button', { name: /Preview/ }).click();
+  await expect(finalEffectCard).toHaveAttribute('class', /is-previewing/);
+  const finalEffectMotion = await page.locator('.shop-studio-effect-layer .cosmetic-particles').evaluate((element) => getComputedStyle(element).animationName);
+  expect(finalEffectMotion, 'the 25th profile effect should use its stardust motion preset').toBe('bubble-stardust-drift');
+  await page.screenshot({ path: info.outputPath('desktop-newest-profile-effect.png'), fullPage: true });
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const reducedMotion = await page.locator('.shop-studio-effect-layer .cosmetic-effect-rings').evaluate((element) => getComputedStyle(element).animationName);
@@ -497,6 +503,10 @@ test('desktop cosmetics studio, motion and name effects visual audit', async ({ 
   await page.locator('.header-actions button[title="Settings"]').click();
   await page.getByRole('button', { name: /Profile customisation/i }).click();
   await expect(page.getByRole('heading', { name: 'Profile and settings', exact: true })).toBeVisible();
+  await page.getByLabel('Display name effect').selectOption('shimmer');
+  const shimmerMotion = await page.locator('.profile-display-name').evaluate((element) => getComputedStyle(element).animationName);
+  expect(shimmerMotion, 'shimmer name effect should animate').toBe('bubble-name-shimmer');
+  await page.screenshot({ path: info.outputPath('desktop-profile-shimmer-name.png'), fullPage: true });
   await page.getByLabel('Display name effect').selectOption('holographic');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.locator('.profile-display-name')).toHaveClass(/effect-holographic/);
