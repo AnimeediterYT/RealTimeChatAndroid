@@ -1060,3 +1060,53 @@ html,body{background:#0d1020;color:#e8eaf4}
 .shop-item-card .shop-real-preview-host{min-height:186px}
 .shop-item-card .shop-real-preview{min-height:166px}
 @media(max-width:700px){.shop-real-preview-host{padding:10px 8px 7px}.shop-real-preview{min-height:160px}.shop-real-body{gap:8px}.shop-real-status{right:9px}}
+
+
+/* Profile editor: Discord-style banner, theme and display-name controls. */
+.profile-cover{
+  min-height:150px;
+  background-size:cover;
+  background-position:center;
+  border-radius:14px 14px 0 0;
+}
+.profile-edit-body{position:relative}
+.profile-appearance-controls{
+  display:grid;
+  gap:14px;
+  margin-top:20px;
+  padding:18px;
+  border:1px solid #ffffff18;
+  border-radius:14px;
+  background:#11182b;
+}
+.profile-control-heading{display:grid;gap:4px}
+.profile-control-heading strong{font-size:14px;color:#f5f3ff}
+.profile-control-heading small{font-size:12px;color:#9da9c4}
+.profile-color-row,.profile-style-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.profile-color-row label,.profile-style-row label{display:grid;gap:7px;color:#c7cce0;font-size:12px;font-weight:700}
+.profile-color-row input[type=color]{
+  width:100%;height:42px;padding:4px;border:1px solid #ffffff22;border-radius:9px;background:#202943;cursor:pointer;
+}
+.profile-style-row select{
+  width:100%;min-height:42px;padding:0 11px;border:1px solid #ffffff20;border-radius:9px;background:#202943;color:#f5f3ff;
+}
+.profile-banner-upload{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  min-height:46px;padding:10px 12px;border:1px dashed #8c82c8;border-radius:10px;
+  color:#d6d2ed;font-size:13px;cursor:pointer;
+}
+.profile-banner-upload span{color:#bca7ff;font-weight:750}
+.profile-banner-upload input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.profile-display-name.font-serif{font-family:Georgia,serif}
+.profile-display-name.font-mono{font-family:ui-monospace,SFMono-Regular,monospace;letter-spacing:.02em}
+.profile-display-name.font-rounded{font-family:ui-rounded,system-ui,sans-serif;letter-spacing:.01em}
+.profile-display-name.effect-glow{text-shadow:0 0 12px currentColor,0 0 24px currentColor}
+.profile-display-name.effect-gradient{
+  background:linear-gradient(90deg,#bca7ff,#75d9ef);background-clip:text;-webkit-background-clip:text;color:transparent!important;
+}
+.profile-display-name.effect-outline{-webkit-text-stroke:1px currentColor;color:transparent!important}
+@media(max-width:700px){
+ .profile-appearance-controls{padding:14px}
+ .profile-color-row,.profile-style-row{gap:9px}
+ .profile-banner-upload{align-items:flex-start;flex-direction:column}
+}
