@@ -31,8 +31,8 @@ select lives_ok(
   'registered user can collect a free cosmetic for their own account');
 select is((select count(*)::int from public.user_cosmetic_inventory),1,'owner can read their own cosmetic inventory');
 select lives_ok(
-  $update public.profiles set display_name_effect='holographic'
-    where id='10000000-0000-4000-8000-000000000014'$,
+  $profile_effect$update public.profiles set display_name_effect='holographic'
+    where id='10000000-0000-4000-8000-000000000014'$profile_effect$,
   'registered user can save the new holographic name effect');
 
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000015',true);

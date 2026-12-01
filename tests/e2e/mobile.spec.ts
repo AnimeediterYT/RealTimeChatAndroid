@@ -483,6 +483,7 @@ test('desktop cosmetics studio, motion and name effects visual audit', async ({ 
   const motion = await page.locator('.shop-studio-effect-layer .cosmetic-effect-rings').evaluate((element) => getComputedStyle(element).animationName);
   expect(motion, 'profile effect should resolve to a named motion preset').toMatch(/^bubble-/);
   await page.locator('.shop-studio-profile').screenshot({ path: info.outputPath('desktop-live-profile-effect.png') });
+  await page.screenshot({ path: info.outputPath('desktop-shop-profile-effect-selected.png'), fullPage: true });
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const reducedMotion = await page.locator('.shop-studio-effect-layer .cosmetic-effect-rings').evaluate((element) => getComputedStyle(element).animationName);
@@ -492,7 +493,7 @@ test('desktop cosmetics studio, motion and name effects visual audit', async ({ 
   await page.locator('.header-actions button[title="Settings"]').click();
   await page.getByRole('button', { name: /Profile customisation/i }).click();
   await expect(page.getByRole('heading', { name: 'Profile and settings', exact: true })).toBeVisible();
-  await page.getByLabel('Name effect').selectOption('holographic');
+  await page.getByLabel('Display name effect').selectOption('holographic');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.locator('.profile-display-name')).toHaveClass(/effect-holographic/);
   await page.screenshot({ path: info.outputPath('desktop-profile-holographic-name.png'), fullPage: true });
