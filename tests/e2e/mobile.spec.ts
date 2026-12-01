@@ -321,6 +321,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
     mimeType: 'image/png',
     buffer: png,
   })
+  await expect(page.getByRole('button', { name: /qa-mobile\.png/ })).toHaveCount(1)
   await expect(page.getByRole('button', { name: /qa-mobile\.png/ })).toBeVisible({ timeout: 30_000 })
 
   // Send and accept a friend request, then verify private messaging.
