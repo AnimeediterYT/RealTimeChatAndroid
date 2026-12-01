@@ -439,7 +439,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
 
 
 test('desktop cosmetics studio, motion and name effects visual audit', async ({ page }, info) => {
-  test.skip(info.project.name !== 'desktop-chromium', 'Desktop-only cosmetics visual audit; category tabs must wrap.');
+  test.skip(info.project.name !== 'desktop-chromium', 'Desktop-only cosmetics visual audit; tabs, new effects and name treatments must render.');
   const [alice] = await qaUsers(info.project.name);
   const consoleErrors: string[] = [];
   page.on('pageerror', (error) => consoleErrors.push(error.message));
