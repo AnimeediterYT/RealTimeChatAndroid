@@ -1219,6 +1219,23 @@ html,body{background:#0d1020;color:#e8eaf4}
   50% { transform: translate3d(0,-10px,0); opacity: 1; }
 }
 
+/* Newly added fifth collection tier: five more distinct motion signatures. */
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v21 .cosmetic-effect-rings {
+  animation: bubble-cosmic-orbit 9s linear infinite;
+}
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v22 .cosmetic-effect-ribbons {
+  animation: bubble-nebula-flow 7s ease-in-out infinite alternate;
+}
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v23 .cosmetic-effect-rings {
+  animation: bubble-prism-ripple 5.2s ease-in-out infinite;
+}
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v24 .cosmetic-effect-ribbons {
+  animation: bubble-aurora-sweep 8s ease-in-out infinite alternate;
+}
+.cosmetic-artwork-profile-effects.cosmetic-artwork-v25 .cosmetic-particles {
+  animation: bubble-stardust-drift 4s ease-in-out infinite;
+}
+
 /* Name treatments are deliberately subtle so names remain readable. */
 .profile-display-name.effect-neon {
   text-shadow: 0 0 2px currentColor, 0 0 10px currentColor, 0 0 20px color-mix(in srgb,currentColor 55%,transparent);
