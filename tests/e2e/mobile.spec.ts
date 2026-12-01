@@ -149,7 +149,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
       preview: card.querySelector('.shop-real-preview-host')?.getBoundingClientRect().width || 0,
     }))
     expect(previewWidths.preview, `${category}: full-profile preview is too narrow on mobile`).toBeGreaterThan(previewWidths.card * 0.75)
-    await auditMobileScreen(page, info, `shop-${category.toLowerCase().replace(/\\s+/g, '-')}`)
+    await auditMobileScreen(page, info, `shop-${category.toLowerCase().replace(/\s+/g, '-')}`)
     if (category === 'Profile effects') {
       await firstCard.getByRole('button', { name: /Preview/ }).click()
       await expect(firstCard).toHaveClass(/is-previewing/)
@@ -471,7 +471,7 @@ test('desktop cosmetics studio, motion and name effects visual audit', async ({ 
       preview: card.querySelector('.shop-real-preview-host')?.getBoundingClientRect().width || 0,
     }));
     expect(dimensions.preview, `${category}: desktop preview width`).toBeGreaterThan(dimensions.card * 0.65);
-    await page.screenshot({ path: info.outputPath(`desktop-shop-${category.toLowerCase().replace(/\\s+/g, '-')}.png`), fullPage: true });
+    await page.screenshot({ path: info.outputPath(`desktop-shop-${category.toLowerCase().replace(/\s+/g, '-')}.png`), fullPage: true });
   }
 
   await clickShopTab(page, 'Profile effects');
