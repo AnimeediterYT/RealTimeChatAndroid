@@ -41,7 +41,7 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm exec cap sync android
       - uses: actions/setup-java@v4
@@ -97,13 +97,13 @@ jobs:
           node-version: 22
           cache: pnpm
       - name: Resolve workspace security overrides
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
       - name: Upgrade Next.js security patch
         run: pnpm add next@16.4.6 --save-exact
       - name: Remove unused shadcn CLI dependency
         run: pnpm remove shadcn
       - name: Regenerate lockfile with patched transitive overrides
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm build
