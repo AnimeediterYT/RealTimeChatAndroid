@@ -2,9 +2,10 @@ name: CI
 
 on:
   push:
-    branches: ["main", "fix/**", "v0/**"]
+    branches: ["main", "fix/**", "v0/**", "release/**"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "v0/**", "release/**"]
+  workflow_dispatch:
 
 concurrency:
   group: bubble-chat-ci-${{ github.ref }}
@@ -25,7 +26,7 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm build
 
