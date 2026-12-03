@@ -4,9 +4,9 @@
 
 **Last reviewed:** 3 December 2026  
 **Service:** Bubble Chat (web and Android application)  
-**Operator / Data Fiduciary:** [REQUIRED: legal name of individual or entity]  
+**Operator / Data Fiduciary:** Godawar Naveen Kumar (individual operator; not a registered company, based on information provided)  
 **Registered / principal address:** [REQUIRED: complete postal address]  
-**Privacy contact:** [REQUIRED: monitored email address]  
+**Privacy contact:** bubblechat.support@gmail.com  
 **Grievance contact / officer:** [REQUIRED: name or role, email, postal address, and escalation process]  
 **Effective date:** [REQUIRED]
 
@@ -76,9 +76,9 @@ Subject to applicable law and verification, users may contact the privacy contac
 ### 1.10 Contact and grievances
 
 Privacy questions, rights requests, and grievances:  
-**Email:** [REQUIRED]  
+**Email:** bubblechat.support@gmail.com  
 **Postal address:** [REQUIRED]  
-**Grievance officer / responsible role:** [REQUIRED]  
+**Grievance officer / responsible role:** Godawar Naveen Kumar (individual operator; formal grievance process still to be confirmed)  
 **Acknowledgement and resolution process:** [REQUIRED]
 
 ---
@@ -136,16 +136,16 @@ These Terms are governed by the laws of India, subject to mandatory consumer and
 
 ### 2.11 Contact
 
-Operator: [REQUIRED legal name]  
+Operator: Godawar Naveen Kumar (individual operator)  
 Address: [REQUIRED]  
-Support: [REQUIRED]  
-Grievance contact: [REQUIRED]
+Support: bubblechat.support@gmail.com  
+Grievance contact: Godawar Naveen Kumar via bubblechat.support@gmail.com (subject to confirmation of grievance handling details)
 
 ---
 
 ## 3. Release checklist — mandatory before publication
 
-- [ ] Insert operator's legal name, entity type, full address, privacy email, and grievance contact.
+- [x] Insert operator's legal name, individual-operator status, and privacy/support email. Full postal address and final grievance process remain outstanding.
 - [ ] Confirm whether the operator is a Data Fiduciary and document any processor relationships.
 - [ ] Verify every collected field, analytics SDK, hosting log, crash report, Android permission, and storage path against the deployed code.
 - [ ] Publish a current subprocessor list and verify provider contracts and processing locations.
