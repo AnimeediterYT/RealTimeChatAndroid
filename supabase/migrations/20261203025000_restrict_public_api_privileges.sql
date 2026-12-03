@@ -22,5 +22,7 @@ alter default privileges for role postgres in schema public
 
 -- New PostgreSQL functions are executable by PUBLIC unless the global default
 -- is revoked. Keep new RPCs private until a migration explicitly grants them.
+alter default privileges for role postgres in schema public
+  revoke execute on functions from anon, authenticated, service_role;
 alter default privileges for role postgres
   revoke execute on functions from public, anon, authenticated, service_role;
