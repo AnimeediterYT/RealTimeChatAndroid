@@ -184,12 +184,22 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await expect(page.locator('.profile-edit-frame')).toBeVisible()
   const cosmeticLayers = await page.evaluate(() => {
     const frame = document.querySelector('.profile-edit-frame')
+    const effect = document.querySelector('.profile-edit-effect')
     const body = document.querySelector('.profile-edit-body')
-    if (!frame || !body) return null
-    return { frame: Number(getComputedStyle(frame).zIndex), content: Number(getComputedStyle(body).zIndex) }
+    const fields = document.querySelector('.profile-fields')
+    if (!frame || !effect || !body || !fields) return null
+    return {
+      frameZ: Number(getComputedStyle(frame).zIndex),
+      contentZ: Number(getComputedStyle(body).zIndex),
+      frameBottom: frame.getBoundingClientRect().bottom,
+      effectBottom: effect.getBoundingClientRect().bottom,
+      fieldsTop: fields.getBoundingClientRect().top,
+    }
   })
-  expect(cosmeticLayers, 'profile cosmetic layers are rendered').not.toBeNull()
-  expect(cosmeticLayers!.frame, 'decorative profile frame stays behind editable content').toBeLessThan(cosmeticLayers!.content)
+  expect(cosmeticLayers, 'profile cosmetic layers and editable fields are rendered').not.toBeNull()
+  expect(cosmeticLayers!.frameZ, 'decorative profile frame stays behind editable content').toBeLessThan(cosmeticLayers!.contentZ)
+  expect(cosmeticLayers!.frameBottom, 'profile frame ends before editable fields').toBeLessThanOrEqual(cosmeticLayers!.fieldsTop)
+  expect(cosmeticLayers!.effectBottom, 'profile effect ends before editable fields').toBeLessThanOrEqual(cosmeticLayers!.fieldsTop)
   await expect(page.locator('.profile-edit-avatar-art')).toBeVisible()
   await expect(page.locator('.profile-edit-nameplate svg')).toBeVisible()
   await page.getByRole('textbox', { name: 'Display name', exact: true }).fill('QA Alice Mobile')
