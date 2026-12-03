@@ -25,7 +25,7 @@ create function public._bubble_privilege_default_function_probe()
 returns integer
 language sql
 immutable
-as $ select 1 $;
+as 'select 1';
 select ok(not has_function_privilege('anon','public._bubble_privilege_default_function_probe()','EXECUTE'),
   'new public functions are not executable by anonymous clients by default');
 select ok(not has_function_privilege('authenticated','public._bubble_privilege_default_function_probe()','EXECUTE'),
