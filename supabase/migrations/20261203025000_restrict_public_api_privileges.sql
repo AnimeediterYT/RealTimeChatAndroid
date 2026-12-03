@@ -19,8 +19,4 @@ alter default privileges for role postgres in schema public
   revoke all on sequences from anon;
 alter default privileges for role postgres in schema public
   revoke truncate, references, trigger on tables from authenticated;
-alter default privileges for role postgres in schema public
-  revoke execute on functions from anon, authenticated, service_role;
-alter default privileges for role postgres in schema public
-  revoke execute on functions from public;
 
