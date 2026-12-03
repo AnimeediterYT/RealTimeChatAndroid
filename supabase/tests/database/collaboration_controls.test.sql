@@ -1,7 +1,7 @@
 create extension if not exists pgtap with schema extensions;
 
 begin;
-select plan(67);
+select plan(68);
 
 select ok(not has_table_privilege('authenticated','public.chat_messages','TRUNCATE'),
   'authenticated users cannot truncate room messages outside row-level security');
