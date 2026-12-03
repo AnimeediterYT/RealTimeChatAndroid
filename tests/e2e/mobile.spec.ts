@@ -182,6 +182,24 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await expect(page.getByRole('heading', { name: 'Profile and settings', exact: true })).toBeVisible()
   await expect(page.locator('.profile-edit-effect')).toBeVisible()
   await expect(page.locator('.profile-edit-frame')).toBeVisible()
+  const cosmeticLayers = await page.evaluate(() => {
+    const frame = document.querySelector('.profile-edit-frame')
+    const effect = document.querySelector('.profile-edit-effect')
+    const body = document.querySelector('.profile-edit-body')
+    const fields = document.querySelector('.profile-fields')
+    if (!frame || !effect || !body || !fields) return null
+    return {
+      frameZ: Number(getComputedStyle(frame).zIndex),
+      contentZ: Number(getComputedStyle(body).zIndex),
+      frameBottom: frame.getBoundingClientRect().bottom,
+      effectBottom: effect.getBoundingClientRect().bottom,
+      fieldsTop: fields.getBoundingClientRect().top,
+    }
+  })
+  expect(cosmeticLayers, 'profile cosmetic layers and editable fields are rendered').not.toBeNull()
+  expect(cosmeticLayers!.frameZ, 'decorative profile frame stays behind editable content').toBeLessThan(cosmeticLayers!.contentZ)
+  expect(cosmeticLayers!.frameBottom, 'profile frame ends before editable fields').toBeLessThanOrEqual(cosmeticLayers!.fieldsTop)
+  expect(cosmeticLayers!.effectBottom, 'profile effect ends before editable fields').toBeLessThanOrEqual(cosmeticLayers!.fieldsTop)
   await expect(page.locator('.profile-edit-avatar-art')).toBeVisible()
   await expect(page.locator('.profile-edit-nameplate svg')).toBeVisible()
   await page.getByRole('textbox', { name: 'Display name', exact: true }).fill('QA Alice Mobile')
@@ -193,7 +211,9 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   const bannerPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l8sAAAAASUVORK5CYII=', 'base64')
   await page.locator('.profile-banner-upload input[type="file"]').setInputFiles({ name: 'qa-profile-banner.png', mimeType: 'image/png', buffer: bannerPng })
   await expect(page.locator('.profile-banner-upload')).toContainText('Change banner')
-  await page.getByRole('button', { name: 'Save changes' }).click()
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toBeEnabled()
+  await expect(page.locator('.inline-error[role="alert"]')).toHaveCount(0)
   await expect(page.getByRole('textbox', { name: 'Display name', exact: true })).toHaveValue('QA Alice Mobile')
   await expect(page.getByLabel('Profile primary colour')).toHaveValue('#6d5ce7')
   await auditMobileScreen(page, info, '07-profile')

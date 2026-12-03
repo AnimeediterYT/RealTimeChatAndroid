@@ -1,7 +1,47 @@
 create extension if not exists pgtap with schema extensions;
 
 begin;
-select plan(57);
+select plan(68);
+
+select ok(not has_table_privilege('authenticated','public.chat_messages','TRUNCATE'),
+  'authenticated users cannot truncate room messages outside row-level security');
+select ok(not has_table_privilege('authenticated','public.chat_rooms','TRUNCATE'),
+  'authenticated users cannot truncate rooms outside row-level security');
+select ok(not has_table_privilege('authenticated','public.private_messages','TRUNCATE'),
+  'authenticated users cannot truncate private messages outside row-level security');
+select ok(not has_table_privilege('authenticated','public.chat_messages','TRIGGER'),
+  'authenticated users cannot create triggers on room messages');
+select ok(not has_table_privilege('authenticated','public.chat_messages','REFERENCES'),
+  'authenticated users cannot add foreign keys to room messages');
+
+create table public._bubble_privilege_default_probe(id integer);
+select ok(not has_table_privilege('anon','public._bubble_privilege_default_probe','SELECT'),
+  'new public tables do not grant direct anonymous access by default');
+select ok(not has_table_privilege('authenticated','public._bubble_privilege_default_probe','TRUNCATE'),
+  'new public tables do not grant truncate privileges by default');
+drop table public._bubble_privilege_default_probe;
+
+create function public._bubble_privilege_default_function_probe()
+returns integer
+language sql
+immutable
+as 'select 1';
+select ok(not has_function_privilege('anon','public._bubble_privilege_default_function_probe()','EXECUTE'),
+  'new public functions are not executable by anonymous clients by default');
+select ok(not has_function_privilege('authenticated','public._bubble_privilege_default_function_probe()','EXECUTE'),
+  'new public functions are not executable by signed-in clients by default');
+select ok(not has_function_privilege('service_role','public._bubble_privilege_default_function_probe()','EXECUTE'),
+  'new public functions require explicit service-role grants');
+drop function public._bubble_privilege_default_function_probe();
+
+select ok(not exists (
+  select 1
+  from pg_proc p
+  join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public'
+    and p.prosecdef
+    and has_function_privilege('anon',p.oid,'EXECUTE')
+), 'public SECURITY DEFINER functions are not executable by anonymous clients');
 
 select has_table('public','user_blocks','block list table exists');
 select has_table('public','notifications','in-app notifications table exists');
