@@ -69,9 +69,19 @@ Do not claim end-to-end encryption: the current application architecture does no
 
 Subject to applicable law and verification, users may contact the privacy contact above to request access to information, correction, completion, updating, erasure, withdrawal of consent where consent is the basis, or grievance redressal. The operator must implement identity verification, response timelines, appeal/escalation handling, and a record of requests.
 
-### 1.9 Children
+### 1.9 Children and age-appropriate safeguards
 
-**[REQUIRED DECISION: Is the service restricted to adults, or may children use it?]** Do not launch child-accessible accounts until age handling, verifiable parental consent where required, child-safety controls, and restrictions on targeted advertising/tracking are designed and legally reviewed. Do not make an unsupported age declaration.
+Bubble Chat is intended to be available to users of all ages, including children under 18. Under the DPDP framework, a child is a person under 18. The operator must verify the provisions and commencement dates applicable on the actual launch date and obtain Indian legal review.
+
+The intended product-safety policy is:
+- Children may participate in public rooms, subject to room rules, reporting, blocking, moderation, and age-appropriate safety controls.
+- An adult may not initiate a direct message to a child unless the child has first accepted that adult's friend request. The product must enforce this rule server-side; a client-only restriction is insufficient.
+- A user must be able to block and report another user. Blocking must prevent further contact and revoke access as implemented by the service.
+- Child accounts and child personal data must not be used for targeted advertising or behavioural tracking where prohibited by applicable law.
+- Implement a reliable age-handling process and verifiable parental consent before processing children's personal data where required by the DPDP Act/Rules. Do not treat a self-declared birth date as verifiable parental consent.
+- Apply age-appropriate moderation, escalation, safety reporting, and response procedures. Do not promise that automated moderation alone prevents harmful interactions.
+
+**Release gate:** These are approved product-policy requirements, not a statement that every safeguard is already implemented. Do not enable child registrations or publish this notice until age handling, parental-consent workflows where required, adult-to-child DM restrictions, reporting/blocking, moderation operations, and data-protection controls have been implemented and tested.
 
 ### 1.10 Contact and grievances
 
@@ -87,7 +97,7 @@ Privacy questions, rights requests, and grievances:
 
 ### 2.1 Acceptance and eligibility
 
-By creating an account or using Bubble Chat, you agree to these Terms and the Privacy Notice. You must provide accurate account information and comply with applicable law. The operator must complete the minimum-age/child-access policy before publication.
+Bubble Chat is intended for users of all ages, including users under 18. By creating an account or using Bubble Chat, you agree to these Terms and the Privacy Notice. You must provide accurate account information and comply with applicable law. For child users, the operator will implement age handling and obtain verifiable parental consent where required by applicable law before processing their personal data. Child access remains subject to the safety controls described in the Privacy Notice and these Terms.
 
 ### 2.2 Accounts and security
 
@@ -151,7 +161,11 @@ Grievance contact: Godawar Naveen Kumar via bubblechat.support@gmail.com (subjec
 - [ ] Publish a current subprocessor list and verify provider contracts and processing locations.
 - [ ] Approve a data retention schedule and implement account deletion, attachment deletion, backup expiry, and request handling.
 - [ ] Implement a standalone, clear privacy notice and consent/withdrawal flows appropriate to the actual processing and commencement timeline.
-- [ ] Decide and implement child-access/age policy and any required verifiable parental consent.
+- [x] Record the intended all-ages policy and adult-to-child DM restriction as product requirements; implementation and legal verification remain release gates.
+- [ ] Implement reliable age handling and verifiable parental-consent workflows where required.
+- [ ] Enforce the adult-to-child DM restriction server-side (adult may DM a child only after the child accepts the adult's friend request); test bypass attempts.
+- [ ] Implement and operationalize age-appropriate moderation, reporting, blocking, escalation, and response procedures.
+- [ ] Verify that child personal data is not used for prohibited targeted advertising or behavioural tracking.
 - [ ] Implement grievance intake, acknowledgement, escalation, and response tracking.
 - [ ] Implement security incident triage, evidence preservation, and legally required notifications.
 - [ ] Confirm that private messages are **not** represented as end-to-end encrypted.
