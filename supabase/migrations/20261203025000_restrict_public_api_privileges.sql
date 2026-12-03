@@ -20,3 +20,7 @@ alter default privileges for role postgres in schema public
 alter default privileges for role postgres in schema public
   revoke truncate, references, trigger on tables from authenticated;
 
+-- New PostgreSQL functions are executable by PUBLIC unless the global default
+-- is revoked. Keep new RPCs private until a migration explicitly grants them.
+alter default privileges for role postgres
+  revoke execute on functions from public, anon, authenticated, service_role;
