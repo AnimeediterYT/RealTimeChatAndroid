@@ -164,7 +164,7 @@ The Digital Personal Data Protection Act, 2023 and Digital Personal Data Protect
 
 Primary references:
 - [Digital Personal Data Protection Rules, 2025 — Gazette of India, G.S.R. 846(E)](https://egazette.gov.in/WriteReadData/2025/267650.pdf)
-- [Commencement notification — Gazette of India, G.S.R. 843(E)](https://egazette.gov.in/WriteReadData/2025/267650.pdf)
+- [Commencement notification — Gazette of India, G.S.R. 843(E)](https://egazette.gov.in/WriteReadData/2025/267647.pdf)
 - [MeitY / Press Information Bureau explanation of the notified Rules](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2190655)
 
 ---
