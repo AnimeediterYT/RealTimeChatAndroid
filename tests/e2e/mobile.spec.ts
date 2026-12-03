@@ -182,6 +182,14 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await expect(page.getByRole('heading', { name: 'Profile and settings', exact: true })).toBeVisible()
   await expect(page.locator('.profile-edit-effect')).toBeVisible()
   await expect(page.locator('.profile-edit-frame')).toBeVisible()
+  const cosmeticLayers = await page.evaluate(() => {
+    const frame = document.querySelector('.profile-edit-frame')
+    const body = document.querySelector('.profile-edit-body')
+    if (!frame || !body) return null
+    return { frame: Number(getComputedStyle(frame).zIndex), content: Number(getComputedStyle(body).zIndex) }
+  })
+  expect(cosmeticLayers, 'profile cosmetic layers are rendered').not.toBeNull()
+  expect(cosmeticLayers!.frame, 'decorative profile frame stays behind editable content').toBeLessThan(cosmeticLayers!.content)
   await expect(page.locator('.profile-edit-avatar-art')).toBeVisible()
   await expect(page.locator('.profile-edit-nameplate svg')).toBeVisible()
   await page.getByRole('textbox', { name: 'Display name', exact: true }).fill('QA Alice Mobile')
