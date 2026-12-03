@@ -37,7 +37,7 @@ jobs:
     # Build the QA APK against the isolated Bubble Chat test project, never production.
     env:
       NEXT_PUBLIC_SUPABASE_URL: https://tjmbzhcshztxwpzinenj.supabase.co
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable__HYLLw023w1GcesFliz18Q_jT
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable__HYLLw023w1GcesFliz18Q_jTSrFZBV
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
