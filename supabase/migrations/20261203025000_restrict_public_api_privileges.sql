@@ -12,7 +12,7 @@ revoke truncate, references, trigger
 revoke all privileges on all sequences in schema public from anon;
 
 -- Prevent the same over-broad grants from being reintroduced by future
--- migrations, regardless of whether they run as postgres or supabase_admin.
+-- CLI migrations, which run as postgres.
 alter default privileges for role postgres in schema public
   revoke all on tables from anon;
 alter default privileges for role postgres in schema public
