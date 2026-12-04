@@ -7,7 +7,7 @@
 **Operator / Data Fiduciary:** Godawar Naveen Kumar (individual operator; not a registered company, based on information provided)  
 **Registered / principal address:** [REQUIRED: complete postal address]  
 **Privacy contact:** bubblechat.support@gmail.com  
-**Grievance contact / officer:** [REQUIRED: name or role, email, postal address, and escalation process]  
+**Grievance contact / officer:** Godawar Naveen Kumar (individual operator); bubblechat.support@gmail.com (same inbox as general support and privacy requests; formal grievance tracking and escalation process must be implemented)  
 **Effective date:** [REQUIRED]
 
 ---
@@ -85,11 +85,11 @@ The intended product-safety policy is:
 
 ### 1.10 Contact and grievances
 
-Privacy questions, rights requests, and grievances:  
+Privacy questions, rights requests, and formal grievances use the same monitored inbox:  
 **Email:** bubblechat.support@gmail.com  
+**Responsible person:** Godawar Naveen Kumar (individual operator)  
 **Postal address:** [REQUIRED]  
-**Grievance officer / responsible role:** Godawar Naveen Kumar (individual operator; formal grievance process still to be confirmed)  
-**Acknowledgement and resolution process:** [REQUIRED]
+**Process:** General support and formal grievances must be logged and tracked separately, acknowledged, escalated where needed, and answered within the timelines required by applicable law. The operator must define and implement the intake, acknowledgement, escalation, and response workflow before publication.
 
 ---
 
@@ -149,7 +149,7 @@ These Terms are governed by the laws of India, subject to mandatory consumer and
 Operator: Godawar Naveen Kumar (individual operator)  
 Address: [REQUIRED]  
 Support: bubblechat.support@gmail.com  
-Grievance contact: Godawar Naveen Kumar via bubblechat.support@gmail.com (subject to confirmation of grievance handling details)
+Grievance contact: Godawar Naveen Kumar via bubblechat.support@gmail.com (same inbox as support; formal grievance tracking and response workflow required)
 
 ---
 
@@ -166,7 +166,7 @@ Grievance contact: Godawar Naveen Kumar via bubblechat.support@gmail.com (subjec
 - [ ] Enforce the adult-to-child DM restriction server-side (adult may DM a child only after the child accepts the adult's friend request); test bypass attempts.
 - [ ] Implement and operationalize age-appropriate moderation, reporting, blocking, escalation, and response procedures.
 - [ ] Verify that child personal data is not used for prohibited targeted advertising or behavioural tracking.
-- [ ] Implement grievance intake, acknowledgement, escalation, and response tracking.
+- [x] Select one contact email for support, privacy requests, and formal grievances: bubblechat.support@gmail.com. This records the contact choice only; the grievance intake, acknowledgement, escalation, and response workflow still must be implemented.
 - [ ] Implement security incident triage, evidence preservation, and legally required notifications.
 - [ ] Confirm that private messages are **not** represented as end-to-end encrypted.
 - [ ] Have Indian counsel review the final notice and terms, including consumer, intermediary, IT Rules, DPDP Act/Rules, and any sector-specific requirements.
