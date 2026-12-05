@@ -39,3 +39,6 @@ enable_confirmations = false
 
 [auth.sms]
 enabled = false
+
+[functions.send-push]
+verify_jwt = false
