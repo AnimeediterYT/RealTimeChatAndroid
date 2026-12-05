@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type FormEvent } from 'react'
 import { createClient, type RealtimeChannel, type User } from '@supabase/supabase-js'
+import { Capacitor } from '@capacitor/core'
+import { registerPushNotifications, unregisterPushNotifications } from '@/lib/push-notifications'
 import { ShopCosmeticArt, ShopCosmeticPreview } from '@/components/shop-cosmetic-art'
 import { Bell, Check, CircleUserRound, ChevronDown, ChevronRight, Compass, Copy, Crown, Folder, Hash, Home, ImagePlus, LayoutDashboard, Menu, MessageCircle, Palette, Plus, Search, Send, Server, Settings, ShieldCheck, ShoppingBag, Sparkles, Store, Trash2, UserPlus, Users, X } from 'lucide-react'
 
@@ -311,6 +313,22 @@ export default function Page() {
       .subscribe()
     return () => { active = false; supabase.removeChannel(channel) }
   }, [user?.id, loadNotifications])
+
+  useEffect(() => {
+    if (!user || user.is_anonymous || !supabase || !Capacitor.isNativePlatform()) return
+    let disposed = false
+    let cleanup: (() => Promise<void>) | undefined
+    void registerPushNotifications(supabase, user.id)
+      .then((stop) => {
+        if (disposed) void stop()
+        else cleanup = stop
+      })
+      .catch((error) => console.warn('Bubble Chat push registration failed:', error))
+    return () => {
+      disposed = true
+      if (cleanup) void cleanup()
+    }
+  }, [user?.id])
 
   const markNotificationRead = async (id: string) => {
     if (!supabase) return
@@ -816,7 +834,7 @@ export default function Page() {
   }
   const selectedCosmetic = SHOP_CATALOG.find((item) => item.id === decoration)
 
-  const signOut = async () => { await supabase?.auth.signOut(); setUser(null); setConversation(null); setConversations([]); setRoomOpen(false); setRoom(''); setRoomMessages([]); setPrivateMessages([]); setActiveView('servers') }
+  const signOut = async () => { if (supabase && user && !user.is_anonymous) await unregisterPushNotifications(supabase, user.id); await supabase?.auth.signOut(); setUser(null); setConversation(null); setConversations([]); setRoomOpen(false); setRoom(''); setRoomMessages([]); setPrivateMessages([]); setActiveView('servers') }
   const guestAuthMessage = (message: string) => {
     const normalized = message.toLowerCase()
     if (normalized.includes('anonymous') && (normalized.includes('disabled') || normalized.includes('not enabled'))) {
