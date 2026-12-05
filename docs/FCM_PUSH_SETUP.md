@@ -12,9 +12,10 @@ Set these in the Supabase project that will receive the push notifications. Do n
 
 - `FCM_SERVICE_ACCOUNT_JSON`: the complete Firebase service-account JSON key. Create a dedicated service account with only the Firebase Cloud Messaging send permission.
 - `PUSH_WEBHOOK_SECRET`: a randomly generated secret of at least 32 characters. Use the same value in the Database Webhook header.
-- `SUPABASE_SERVICE_ROLE_KEY`: Supabase's server-only service-role key. Use the project secret already provided to Edge Functions; never expose it to the browser or Android app.
+- `SUPABASE_SECRET_KEYS`: Supabase's server-only secret-key map. The function reads its `default` key from this platform-provided environment variable. On projects that have not migrated API keys yet, it falls back to the legacy `SUPABASE_SERVICE_ROLE_KEY` variable.
+- `SUPABASE_URL`: Supabase provides this to Edge Functions.
 
-Supabase also provides `SUPABASE_URL` to Edge Functions.
+Never expose a Supabase secret key or the Firebase service-account private key to the browser, Android app, or GitHub source.
 
 ## Database Webhook
 
@@ -24,8 +25,9 @@ After the Edge Function is deployed and the secrets are configured, create one D
 2. Event: `INSERT`
 3. Method: `POST`
 4. URL: `https://<your-project-ref>.supabase.co/functions/v1/send-push`
-5. Header: `x-bubble-push-secret: <the same PUSH_WEBHOOK_SECRET>`
-6. Body: use the standard Supabase Database Webhook payload.
+5. Header: `apikey: <the project's publishable API key>` (public key; not a secret)
+6. Header: `x-bubble-push-secret: <the same PUSH_WEBHOOK_SECRET>`
+7. Body: use the standard Supabase Database Webhook payload.
 
 The function accepts only INSERT events for `public.notifications`, checks the recipient's notification preference, looks up that recipient's Android tokens, sends the FCM message, and removes tokens that FCM reports as unregistered.
 
