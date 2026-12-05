@@ -12,7 +12,7 @@ create table if not exists public.push_devices (
 alter table public.push_devices enable row level security;
 
 revoke all on table public.push_devices from public, anon, authenticated;
-grant select, insert, update, delete on table public.push_devices to authenticated;
+grant select, insert, update, delete on table public.push_devices to authenticated, service_role;
 
 drop policy if exists push_devices_select_own on public.push_devices;
 create policy push_devices_select_own
