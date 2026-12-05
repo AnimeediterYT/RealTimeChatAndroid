@@ -1,7 +1,7 @@
 create extension if not exists pgtap with schema extensions;
 
 begin;
-select plan(10);
+select plan(11);
 
 select has_table('public', 'push_devices', 'FCM device token table exists');
 select ok(
@@ -18,6 +18,8 @@ select ok(has_table_privilege('authenticated', 'public.push_devices', 'UPDATE'),
   'authenticated clients can refresh their own device tokens');
 select ok(has_table_privilege('authenticated', 'public.push_devices', 'DELETE'),
   'authenticated clients can remove their own device tokens');
+select ok(has_table_privilege('service_role', 'public.push_devices', 'SELECT'),
+  'the server sender can read device tokens without exposing them to clients');
 
 insert into auth.users(id, aud, role, email, encrypted_password, email_confirmed_at,
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at, is_anonymous)
