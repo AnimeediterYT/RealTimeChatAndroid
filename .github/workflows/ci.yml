@@ -2,9 +2,14 @@ name: CI
 
 on:
   push:
-    branches: ["main", "fix/**", "v0/**"]
+    branches: ["main", "fix/**", "v0/**", "release/**"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "fix/**", "v0/**", "release/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: bubble-chat-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -24,3 +29,155 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm build
+      - name: Audit production dependencies
+        run: pnpm audit --prod
+
+  android:
+    runs-on: ubuntu-latest
+    # Build the QA APK against the isolated Bubble Chat test project, never production.
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://tjmbzhcshztxwpzinenj.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable__HYLLw023w1GcesFliz18Q_jTSrFZBV
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.3.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm exec cap sync android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - name: Install Android SDK 36
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - name: Run Android unit tests and assemble debug APK
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug
+      - name: Upload debug APK for device QA
+        uses: actions/upload-artifact@v4
+        with:
+          name: bubble-chat-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+  supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.122.0
+      - name: Start local Supabase services without the unused email test server
+        run: supabase start --exclude inbucket
+      - name: Apply all migrations to a clean database
+        run: supabase db reset
+      - name: Run database security and collaboration tests
+        run: supabase test db
+  # This one-off job runs only when the latest push commit explicitly contains [upgrade-next].
+  # Re-run this isolated patch only on the explicit upgrade marker push.
+  upgrade-dependencies:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[upgrade-next]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.3.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Resolve workspace security overrides
+        run: pnpm install --frozen-lockfile
+      - name: Upgrade Next.js security patch
+        run: pnpm add next@16.4.6 --save-exact
+      - name: Remove unused shadcn CLI dependency
+        run: pnpm remove shadcn
+      - name: Regenerate lockfile with patched transitive overrides
+        run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: pnpm audit --prod
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install Android SDK 36
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - run: pnpm exec cap sync android
+      - name: Run Android unit tests and assemble debug APK
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug
+      - name: Upload verified upgraded debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: bubble-chat-next-16-4-6-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+      - name: Commit verified dependency update
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add package.json pnpm-lock.yaml
+          git commit -m 'chore(deps): upgrade Next.js to 16.4.6'
+          git reset --hard HEAD
+          git fetch origin "${GITHUB_REF_NAME}"
+          git rebase FETCH_HEAD
+          git push origin HEAD:${GITHUB_REF_NAME}
+
+
+  mobile-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.3.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.122.0
+      - name: Install mobile browser engines
+        run: pnpm exec playwright install --with-deps chromium webkit
+      - name: Run mobile journeys and visual layout checks
+        run: pnpm qa:mobile
+      - name: Upload mobile QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bubble-chat-mobile-qa-evidence
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: warn
+          retention-days: 14
