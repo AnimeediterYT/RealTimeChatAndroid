@@ -103,7 +103,8 @@ Deno.serve(async (request: Request) => {
   }
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL')
-  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  const secretKeys = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}') as Record<string, string>
+  const serviceRoleKey = secretKeys.default ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
   const accountJson = Deno.env.get('FCM_SERVICE_ACCOUNT_JSON')
   if (!supabaseUrl || !serviceRoleKey || !accountJson) {
     return Response.json({ error: 'Push sender secrets are not configured.' }, { status: 503 })
