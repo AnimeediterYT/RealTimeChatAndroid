@@ -1165,3 +1165,6 @@ html,body{background:#0d1020;color:#e8eaf4}
 .profile-live-identity p{margin:8px 0 0;color:#d5d9ea;font-size:12px;overflow-wrap:anywhere}
 .profile-live-bio{grid-column:1/-1;padding-top:12px;border-top:1px solid #ffffff16;color:#c8cde0;font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:700px){.profile-live-content{padding-right:12px;padding-left:12px}}
+
+.shop-studio-status{display:block;margin-top:7px;color:#d6d2ed;font-size:11px;overflow-wrap:anywhere}
+.profile-mini-status{margin:8px 0!important;padding:7px 9px;border-radius:8px;background:#ffffff12;color:#e1def6!important;font-size:11px!important}
