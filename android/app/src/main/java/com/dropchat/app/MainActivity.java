@@ -40,7 +40,8 @@ public class MainActivity extends BridgeActivity {
           if (authDispatchAttempts++ < 50) mainHandler.postDelayed(this, 200);
           return;
         }
-        String javascript = "window.dispatchEvent(new CustomEvent('bubblechat:appUrlOpen',{detail:{url:"
+        String javascript = "window.__BUBBLE_PENDING_AUTH_URL=" + JSONObject.quote(pendingAuthUrl)
+          + ";window.dispatchEvent(new CustomEvent('bubblechat:appUrlOpen',{detail:{url:"
           + JSONObject.quote(pendingAuthUrl) + "}}));";
         getBridge().getWebView().evaluateJavascript(javascript, null);
         authUrlDispatched = true;
