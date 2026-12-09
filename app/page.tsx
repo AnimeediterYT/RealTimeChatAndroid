@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type FormEvent } from 'react'
 import { createClient, type RealtimeChannel, type User } from '@supabase/supabase-js'
+import { Capacitor } from '@capacitor/core'
+import { registerPushNotifications, unregisterPushNotifications } from '@/lib/push-notifications'
 import { ShopCosmeticArt, ShopCosmeticPreview } from '@/components/shop-cosmetic-art'
 import { Bell, Check, CircleUserRound, ChevronDown, ChevronRight, Compass, Copy, Crown, Folder, Hash, Home, ImagePlus, LayoutDashboard, Menu, MessageCircle, Palette, Plus, Search, Send, Server, Settings, ShieldCheck, ShoppingBag, Sparkles, Store, Trash2, UserPlus, Users, X } from 'lucide-react'
 
@@ -12,7 +14,7 @@ const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = { room_message
 const SAVED_ROOMS_STORAGE_KEY = 'bubble_saved_rooms:v1'
 const LEGACY_SAVED_ROOMS_STORAGE_KEY = 'bubble_saved_rooms'
 type RoomAttachment = { id: string; message_id: string; room_id: string; storage_path: string; file_name: string; mime_type: string; size_bytes: number }
-type Profile = { id: string; username: string; display_name: string; bio: string; avatar_url?: string | null; profile_banner_url?: string | null; profile_primary_color?: string | null; profile_accent_color?: string | null; display_name_font?: string | null; display_name_effect?: string | null }
+type Profile = { id: string; username: string; display_name: string; bio: string; avatar_url?: string | null; profile_banner_url?: string | null; profile_primary_color?: string | null; profile_accent_color?: string | null; display_name_font?: string | null; display_name_effect?: string | null; pronouns?: string | null; custom_status?: string | null; status_emoji?: string | null }
 type FriendRequest = { id: string; sender_id: string; receiver_id: string; status: string; created_at: string }
 type Friendship = { id: string; user_a: string; user_b: string }
 type PrivateConversation = { id: string; user_a: string; user_b: string }
@@ -76,7 +78,7 @@ export default function Page() {
   const [conversation, setConversation] = useState<PrivateConversation | null>(null); const [conversations, setConversations] = useState<PrivateConversation[]>([]); const [privateMessages, setPrivateMessages] = useState<PrivateMessage[]>([]); const [privateText, setPrivateText] = useState(''); const [hasOlderPrivateMessages, setHasOlderPrivateMessages] = useState(false); const [loadingOlderPrivateMessages, setLoadingOlderPrivateMessages] = useState(false)
   const [activeView, setActiveView] = useState<'servers' | 'chat' | 'inbox' | 'friends' | 'requests' | 'discover' | 'profile' | 'shop' | 'settings'>('servers'); const [roomMembers, setRoomMembers] = useState<RoomMember[]>([]); const [roomChannels, setRoomChannels] = useState<RoomChannel[]>([]); const [activeChannelId, setActiveChannelId] = useState(''); const [roomMemberRoles, setRoomMemberRoles] = useState<Record<string,string>>({}); const [newChannelName, setNewChannelName] = useState(''); const [roomAttachments, setRoomAttachments] = useState<Record<string, RoomAttachment[]>>({})
   const [channelsCollapsed, setChannelsCollapsed] = useState(false); const [onlineRoomUsers, setOnlineRoomUsers] = useState<string[]>([]); const [replyingTo, setReplyingTo] = useState<RoomMessage | null>(null); const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false); const [messageSearchOpen, setMessageSearchOpen] = useState(false); const [messageSearch, setMessageSearch] = useState('')
-  const [decoration, setDecoration] = useState('none'); const [profileBannerUrl, setProfileBannerUrl] = useState(''); const [profilePrimaryColor, setProfilePrimaryColor] = useState('#5865f2'); const [profileAccentColor, setProfileAccentColor] = useState('#bca7ff'); const [displayNameFont, setDisplayNameFont] = useState('default'); const [displayNameEffect, setDisplayNameEffect] = useState('none'); const [shopCategory, setShopCategory] = useState('avatar-decorations'); const [shopSearch, setShopSearch] = useState(''); const [ownedCosmeticIds, setOwnedCosmeticIds] = useState<string[]>([]); const [equippedCosmetics, setEquippedCosmetics] = useState<Record<string, Record<string, string>>>({}); const [roomReactions, setRoomReactions] = useState<MessageReaction[]>([]); const [privateReactions, setPrivateReactions] = useState<MessageReaction[]>([]); const [emojiPicker, setEmojiPicker] = useState<'room' | 'private' | null>(null); const [reactionTarget, setReactionTarget] = useState<{ messageId: string; kind: 'room' | 'private' } | null>(null); const [deviceMode, setDeviceMode] = useState<'mobile' | 'tablet' | 'desktop'>('desktop')
+  const [decoration, setDecoration] = useState('none'); const [profileBannerUrl, setProfileBannerUrl] = useState(''); const [profilePrimaryColor, setProfilePrimaryColor] = useState('#5865f2'); const [profileAccentColor, setProfileAccentColor] = useState('#bca7ff'); const [displayNameFont, setDisplayNameFont] = useState('default'); const [displayNameEffect, setDisplayNameEffect] = useState('none'); const [pronouns, setPronouns] = useState(''); const [customStatus, setCustomStatus] = useState(''); const [statusEmoji, setStatusEmoji] = useState(''); const [shopCategory, setShopCategory] = useState('avatar-decorations'); const [shopSearch, setShopSearch] = useState(''); const [ownedCosmeticIds, setOwnedCosmeticIds] = useState<string[]>([]); const [equippedCosmetics, setEquippedCosmetics] = useState<Record<string, Record<string, string>>>({}); const [roomReactions, setRoomReactions] = useState<MessageReaction[]>([]); const [privateReactions, setPrivateReactions] = useState<MessageReaction[]>([]); const [emojiPicker, setEmojiPicker] = useState<'room' | 'private' | null>(null); const [reactionTarget, setReactionTarget] = useState<{ messageId: string; kind: 'room' | 'private' } | null>(null); const [deviceMode, setDeviceMode] = useState<'mobile' | 'tablet' | 'desktop'>('desktop')
   const rememberRoom = useCallback((code: string) => {
     let previous: string[] = []
     try {
@@ -271,15 +273,16 @@ export default function Page() {
     }
     setSocialLoading(true); setSocialError('')
     const [me, req, friends, people, recentConversations] = await Promise.all([
-      supabase.from('profiles').select('id,username,display_name,bio,avatar_url,profile_banner_url,profile_primary_color,profile_accent_color,display_name_font,display_name_effect').eq('id', current.id).maybeSingle(),
+      supabase.from('profiles').select('id,username,display_name,bio,avatar_url,profile_banner_url,profile_primary_color,profile_accent_color,display_name_font,display_name_effect,pronouns,custom_status,status_emoji').eq('id', current.id).maybeSingle(),
       supabase.from('friend_requests').select('id,sender_id,receiver_id,status,created_at').or(`sender_id.eq.${current.id},receiver_id.eq.${current.id}`).eq('status', 'pending'),
       supabase.from('friendships').select('id,user_a,user_b').or(`user_a.eq.${current.id},user_b.eq.${current.id}`),
-      supabase.from('public_profiles').select('id,username,display_name,bio,avatar_url,profile_banner_url,profile_primary_color,profile_accent_color,display_name_font,display_name_effect').neq('id', current.id).order('username').limit(200),
+      supabase.from('public_profiles').select('id,username,display_name,bio,avatar_url,profile_banner_url,profile_primary_color,profile_accent_color,display_name_font,display_name_effect,pronouns,custom_status,status_emoji').neq('id', current.id).order('username').limit(200),
       supabase.from('private_conversations').select('id,user_a,user_b').or(`user_a.eq.${current.id},user_b.eq.${current.id}`).order('created_at',{ascending:false}).limit(50),
     ])
     setDisplayName(me.data?.display_name || current.user_metadata?.display_name || '')
     setUsername(me.data?.username || current.user_metadata?.username || '')
     setBio(me.data?.bio || '')
+    setPronouns(me.data?.pronouns || ''); setCustomStatus(me.data?.custom_status || ''); setStatusEmoji(me.data?.status_emoji || '')
     setAvatarUrl(me.data?.avatar_url || ''); setProfileBannerUrl(me.data?.profile_banner_url || ''); setProfilePrimaryColor(me.data?.profile_primary_color || '#5865f2'); setProfileAccentColor(me.data?.profile_accent_color || '#bca7ff'); setDisplayNameFont(me.data?.display_name_font || 'default'); setDisplayNameEffect(me.data?.display_name_effect || 'none'); setDecoration(String(current.user_metadata?.profile_decoration || localStorage.getItem('bubble_profile_decoration') || 'none'))
     if (me.error || req.error || friends.error || people.error || recentConversations.error) setSocialError('Could not load your social data. Please retry.')
     setConversations((recentConversations.data||[]) as PrivateConversation[])
@@ -311,6 +314,22 @@ export default function Page() {
       .subscribe()
     return () => { active = false; supabase.removeChannel(channel) }
   }, [user?.id, loadNotifications])
+
+  useEffect(() => {
+    if (!user || user.is_anonymous || !supabase || !Capacitor.isNativePlatform()) return
+    let disposed = false
+    let cleanup: (() => Promise<void>) | undefined
+    void registerPushNotifications(supabase, user.id)
+      .then((stop) => {
+        if (disposed) void stop()
+        else cleanup = stop
+      })
+      .catch((error) => console.warn('Bubble Chat push registration failed:', error))
+    return () => {
+      disposed = true
+      if (cleanup) void cleanup()
+    }
+  }, [user?.id])
 
   const markNotificationRead = async (id: string) => {
     if (!supabase) return
@@ -461,6 +480,40 @@ export default function Page() {
     setDisplayNameFont(typeof metadata.display_name_font === 'string' ? metadata.display_name_font : 'default')
     setDisplayNameEffect(typeof metadata.display_name_effect === 'string' ? metadata.display_name_effect : 'none')
   }, [user?.id])
+
+  useEffect(() => {
+    if (!supabase || !Capacitor.isNativePlatform()) return
+    const handleNativeAuthLink = async (event: Event) => {
+      const callbackUrl = (event as CustomEvent<{ url?: string }>).detail?.url
+      if (!callbackUrl || !callbackUrl.startsWith('bubblechat://auth/callback')) return
+      setBusy('auth-confirmation')
+      setAuthError('')
+      const callback = new URL(callbackUrl)
+      const callbackError = callback.searchParams.get('error_description') || callback.searchParams.get('error')
+      if (callbackError) {
+        setAuthError('Email confirmation failed. Request a new confirmation email and try again.')
+      } else if (callback.searchParams.has('code')) {
+        const code = callback.searchParams.get('code')
+        const { error } = code
+          ? await supabase.auth.exchangeCodeForSession(code)
+          : { error: new Error('Missing confirmation code') }
+        if (error) setAuthError('Email confirmation could not be completed. Request a new link and try again.')
+        else {
+          setSignupAwaitingConfirmation(false)
+          setAuthReady(true)
+          setAuthError('Email confirmed. Your Bubble Chat account is ready.')
+        }
+      }
+      setBusy('')
+    }
+    window.addEventListener('bubblechat:appUrlOpen', handleNativeAuthLink)
+    const pendingUrl = (window as Window & { __BUBBLE_PENDING_AUTH_URL?: string }).__BUBBLE_PENDING_AUTH_URL
+    if (pendingUrl) {
+      void handleNativeAuthLink(new CustomEvent('bubblechat:appUrlOpen', { detail: { url: pendingUrl } }))
+      delete (window as Window & { __BUBBLE_PENDING_AUTH_URL?: string }).__BUBBLE_PENDING_AUTH_URL
+    }
+    return () => window.removeEventListener('bubblechat:appUrlOpen', handleNativeAuthLink)
+  }, [])
 
   useEffect(() => {
     if (!user || !supabase) { setOwnedCosmeticIds([]); setEquippedCosmetics({}); return }
@@ -631,7 +684,7 @@ export default function Page() {
   const otherId = conversation && user ? (conversation.user_a === user.id ? conversation.user_b : conversation.user_a) : ''
   const other = profiles.find((p) => p.id === otherId)
 
-  const authRedirectUrl = () => process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL || `${window.location.origin}/auth/callback`
+  const authRedirectUrl = () => Capacitor.isNativePlatform() ? 'bubblechat://auth/callback' : (process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL || `${window.location.origin}/auth/callback`)
   const authenticate = async () => {
     if (!supabase) return
     setBusy('auth'); setAuthError(''); setSignupAwaitingConfirmation(false)
@@ -687,7 +740,7 @@ export default function Page() {
     setBusy('profile'); setAuthError('')
     const { error: profileError } = await supabase.from('profiles').upsert({
       id: user.id, username: username.trim().toLowerCase(), display_name: displayName.trim(),
-      bio: bio.trim(), avatar_url: avatarUrl || null, profile_banner_url: profileBannerUrl || null, profile_primary_color: profilePrimaryColor, profile_accent_color: profileAccentColor, display_name_font: displayNameFont, display_name_effect: displayNameEffect,
+      bio: bio.trim(), pronouns: pronouns.trim(), custom_status: customStatus.trim(), status_emoji: statusEmoji.trim(), avatar_url: avatarUrl || null, profile_banner_url: profileBannerUrl || null, profile_primary_color: profilePrimaryColor, profile_accent_color: profileAccentColor, display_name_font: displayNameFont, display_name_effect: displayNameEffect,
     })
     if (profileError) setAuthError(profileError?.code === '23505' ? 'That username is already taken.' : 'Could not save every profile change. Please retry.')
     else await loadSocial(user)
@@ -816,7 +869,7 @@ export default function Page() {
   }
   const selectedCosmetic = SHOP_CATALOG.find((item) => item.id === decoration)
 
-  const signOut = async () => { await supabase?.auth.signOut(); setUser(null); setConversation(null); setConversations([]); setRoomOpen(false); setRoom(''); setRoomMessages([]); setPrivateMessages([]); setActiveView('servers') }
+  const signOut = async () => { if (supabase && user && !user.is_anonymous) await unregisterPushNotifications(supabase, user.id); await supabase?.auth.signOut(); setUser(null); setConversation(null); setConversations([]); setRoomOpen(false); setRoom(''); setRoomMessages([]); setPrivateMessages([]); setActiveView('servers') }
   const guestAuthMessage = (message: string) => {
     const normalized = message.toLowerCase()
     if (normalized.includes('anonymous') && (normalized.includes('disabled') || normalized.includes('not enabled'))) {
@@ -1065,7 +1118,8 @@ export default function Page() {
                     <div className="shop-studio-name">
                       {previewNameplate&&<ShopCosmeticArt category="nameplates" index={Number(previewNameplate.id.slice(-2))-1} name={previewNameplate.name} className="shop-studio-nameplate-art"/>}
                       <strong className={previewNameplate?'has-nameplate':''}>{previewName}</strong>
-                      <small>@{previewUsername}</small>
+                      <small>@{previewUsername}{pronouns ? ` · ${pronouns}` : ''}</small>
+                      {customStatus && <span className="shop-studio-status">{statusEmoji || '💬'} {customStatus}</span>}
                     </div>
                   </div>
                   <p className="shop-studio-bio">{bio || profile?.bio || 'A little space to show your personality.'}</p>
@@ -1139,7 +1193,7 @@ export default function Page() {
 
           {activeView==='discover'&&<div className="page-stage"><div className="page-intro"><div><p className="eyebrow">FIND YOUR PEOPLE</p><h1>Discover</h1><p>Search public profiles by username or display name.</p></div></div>{user?.is_anonymous?<div className="notice-panel">Sign in with a registered account to send friend requests.</div>:<><div className="discover-search"><Search size={18}/><input value={search} onChange={(e)=>setSearch(e.target.value)} placeholder="Search usernames or display names"/></div>{results.length===0?<div className="empty-panel"><Compass size={30}/><h2>Search for someone</h2><p>Type a name or username to find people and send a request.</p></div>:<div className="people-list">{results.map((p)=><div className="person-row" key={p.id}><span className="avatar-large">{p.avatar_url?<img src={p.avatar_url} alt=""/>:p.display_name.slice(0,1).toUpperCase()}</span><div className="person-copy"><strong>{p.display_name}</strong><small>@{p.username}</small></div><button className="discord-secondary" onClick={()=>sendRequest(p)} disabled={!!busy||friendships.some((f)=>(f.user_a===user?.id&&f.user_b===p.id)||(f.user_b===user?.id&&f.user_a===p.id))||requests.some((r)=>(r.sender_id===user?.id&&r.receiver_id===p.id)||(r.receiver_id===user?.id&&r.sender_id===p.id))}><UserPlus size={16}/>{friends.some((friend)=>friend.id===p.id)?'Friends':requests.some((r)=>(r.sender_id===user?.id&&r.receiver_id===p.id)||(r.receiver_id===user?.id&&r.sender_id===p.id))?'Request pending':'Add friend'}</button></div>)}</div>}</>}</div>}
 
-          {activeView==='profile'&&<div className="page-stage"><div className="page-intro"><div><p className="eyebrow">ACCOUNT</p><h1>Profile and settings</h1><p>Update how people see you across Bubble Chat.</p></div><button type="button" className="discord-secondary" onClick={()=>setActiveView('shop')}><Sparkles size={15}/> Customize profile</button></div>{user?.is_anonymous?<div className="notice-panel">Guest profiles are temporary. Create an account to save a profile photo, username and bio.</div>:<div className={'profile-editor '+(equippedCosmetics[user?.id||'']?.['profile-frames']?'profile-frame-active ':'')+(equippedCosmetics[user?.id||'']?.['profile-effects']?'profile-effect-active':'')}>{equippedCosmetics[user?.id||'']?.['profile-effects']&&<div className="profile-edit-effect"><ShopCosmeticArt category="profile-effects" index={Number((equippedCosmetics[user?.id||'']?.['profile-effects']||'').slice(-2))-1} name="Equipped profile effect"/></div>}{equippedCosmetics[user?.id||'']?.['profile-frames']&&<div className="profile-edit-frame"><ShopCosmeticArt category="profile-frames" index={Number((equippedCosmetics[user?.id||'']?.['profile-frames']||'').slice(-2))-1} name="Equipped profile frame"/></div>}<div className="profile-cover" style={{backgroundImage:profileBannerUrl?`linear-gradient(90deg,#11182bcc,#11182b55),url("${profileBannerUrl}")`:undefined,backgroundColor:profilePrimaryColor}}><Sparkles size={22}/><span>YOUR BUBBLE PROFILE</span></div><div className="profile-edit-body"><div className={'profile-edit-avatar '+(equippedCosmetics[user?.id||'']?.['avatar-decorations']?'avatar-decoration-active':'')}>{avatarUrl?<img src={avatarUrl} alt="Profile avatar"/>:(displayName||username||'B') .slice(0,1).toUpperCase()}{equippedCosmetics[user?.id||'']?.['avatar-decorations']&&<ShopCosmeticArt category="avatar-decorations" index={Number((equippedCosmetics[user?.id||'']?.['avatar-decorations']||'').slice(-2))-1} name="Equipped avatar decoration" className="profile-edit-avatar-art"/>}</div><div className="profile-cosmetic-preview"><div className="profile-edit-nameplate">{equippedCosmetics[user?.id||'']?.['nameplates']&&<ShopCosmeticArt category="nameplates" index={Number((equippedCosmetics[user?.id||'']?.['nameplates']||'').slice(-2))-1} name="Equipped nameplate"/>}<strong className={`profile-display-name font-${displayNameFont} effect-${displayNameEffect} ${equippedCosmetics[user?.id||'']?.['nameplates']?'nameplate-active':''}`} style={{color:profileAccentColor}}>{displayName||username||'Your name'}</strong></div><small>{SHOP_CATALOG.find((item)=>item.id===equippedCosmetics[user?.id||'']?.['profile-effects'])?.name||'No profile effect equipped'}</small></div><label className="discord-secondary upload-control"><ImagePlus size={16}/> Change avatar<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e)=>uploadAvatar(e.target.files?.[0])}/></label><div className="profile-fields"><label>Display name<input value={displayName} onChange={(e)=>setDisplayName(e.target.value)} maxLength={80}/></label><label>Username<input value={username} onChange={(e)=>setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g,'').slice(0,32))} maxLength={32}/></label><label>About me<textarea value={bio} onChange={(e)=>setBio(e.target.value)} maxLength={240} rows={4}/></label></div>
+          {activeView==='profile'&&<div className="page-stage"><div className="page-intro"><div><p className="eyebrow">ACCOUNT</p><h1>Profile and settings</h1><p>Update how people see you across Bubble Chat.</p></div><button type="button" className="discord-secondary" onClick={()=>setActiveView('shop')}><Sparkles size={15}/> Customize profile</button></div>{user?.is_anonymous?<div className="notice-panel">Guest profiles are temporary. Create an account to save a profile photo, username and bio.</div>:<div className={'profile-editor '+(equippedCosmetics[user?.id||'']?.['profile-frames']?'profile-frame-active ':'')+(equippedCosmetics[user?.id||'']?.['profile-effects']?'profile-effect-active':'')}>{equippedCosmetics[user?.id||'']?.['profile-effects']&&<div className="profile-edit-effect"><ShopCosmeticArt category="profile-effects" index={Number((equippedCosmetics[user?.id||'']?.['profile-effects']||'').slice(-2))-1} name="Equipped profile effect"/></div>}{equippedCosmetics[user?.id||'']?.['profile-frames']&&<div className="profile-edit-frame"><ShopCosmeticArt category="profile-frames" index={Number((equippedCosmetics[user?.id||'']?.['profile-frames']||'').slice(-2))-1} name="Equipped profile frame"/></div>}<div className="profile-cover" style={{backgroundImage:profileBannerUrl?`linear-gradient(90deg,#11182bcc,#11182b55),url("${profileBannerUrl}")`:undefined,backgroundColor:profilePrimaryColor}}><Sparkles size={22}/><span>YOUR BUBBLE PROFILE</span></div><div className="profile-edit-body"><div className={'profile-edit-avatar '+(equippedCosmetics[user?.id||'']?.['avatar-decorations']?'avatar-decoration-active':'')}>{avatarUrl?<img src={avatarUrl} alt="Profile avatar"/>:(displayName||username||'B') .slice(0,1).toUpperCase()}{equippedCosmetics[user?.id||'']?.['avatar-decorations']&&<ShopCosmeticArt category="avatar-decorations" index={Number((equippedCosmetics[user?.id||'']?.['avatar-decorations']||'').slice(-2))-1} name="Equipped avatar decoration" className="profile-edit-avatar-art"/>}</div><div className="profile-cosmetic-preview"><div className="profile-edit-nameplate">{equippedCosmetics[user?.id||'']?.['nameplates']&&<ShopCosmeticArt category="nameplates" index={Number((equippedCosmetics[user?.id||'']?.['nameplates']||'').slice(-2))-1} name="Equipped nameplate"/>}<strong className={`profile-display-name font-${displayNameFont} effect-${displayNameEffect} ${equippedCosmetics[user?.id||'']?.['nameplates']?'nameplate-active':''}`} style={{color:profileAccentColor}}>{displayName||username||'Your name'}</strong></div><small>{SHOP_CATALOG.find((item)=>item.id===equippedCosmetics[user?.id||'']?.['profile-effects'])?.name||'No profile effect equipped'}</small></div><label className="discord-secondary upload-control"><ImagePlus size={16}/> Change avatar<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e)=>uploadAvatar(e.target.files?.[0])}/></label><div className="profile-fields"><label>Display name<input value={displayName} onChange={(e)=>setDisplayName(e.target.value)} maxLength={80}/></label><label>Username<input value={username} onChange={(e)=>setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g,'').slice(0,32))} maxLength={32}/></label><label>Pronouns <input value={pronouns} onChange={(e)=>setPronouns(e.target.value)} placeholder="e.g. they/them" maxLength={40}/></label><label>About me<textarea value={bio} onChange={(e)=>setBio(e.target.value)} maxLength={190} rows={4} placeholder="Tell people a little about yourself…"/><small className="profile-character-count">{bio.length}/190</small></label><label>Custom status <input value={customStatus} onChange={(e)=>setCustomStatus(e.target.value)} maxLength={128} placeholder="What are you up to?"/><small className="profile-character-count">{customStatus.length}/128</small></label><label>Status emoji <input value={statusEmoji} onChange={(e)=>setStatusEmoji(e.target.value)} maxLength={8} placeholder="✨"/></label></div><section className="profile-live-preview" aria-label="Live profile preview"><div className="profile-live-cover" style={{backgroundImage:profileBannerUrl?`linear-gradient(90deg,#11182b99,#11182b22),url(\"${profileBannerUrl}\")`:undefined,backgroundColor:profilePrimaryColor}}/><div className="profile-live-content"><span className="profile-live-avatar">{avatarUrl?<img src={avatarUrl} alt=""/>:(displayName||username||'B').slice(0,1).toUpperCase()}</span><div className="profile-live-identity"><strong className={`profile-display-name font-${displayNameFont} effect-${displayNameEffect}`} style={{color:profileAccentColor}}>{displayName||'Your display name'}</strong><small>@{username||'username'} {pronouns?`· ${pronouns}`:''}</small>{customStatus&&<p>{statusEmoji||'💬'} {customStatus}</p>}</div><div className="profile-live-bio">{bio||'Your About Me will appear here.'}</div></div></section>
                   <section className="profile-appearance-controls" aria-label="Profile appearance">
                     <div className="profile-control-heading"><strong>Profile appearance</strong><small>Choose the colours and name treatment shown on your profile.</small></div>
                     <div className="profile-color-row">
@@ -1166,7 +1220,7 @@ export default function Page() {
 
       <aside className="details-sidebar">
         {activeView==='chat'&&roomOpen&&room?<><div className="details-heading">Room details</div><div className="room-detail-card"><span className="room-detail-icon"><Hash size={21}/></span><strong>Room {room}</strong><p>Anyone with the code can request to join.</p><button className="discord-secondary" onClick={()=>{navigator.clipboard.writeText(window.location.origin+'?room='+room);setCopied(true);window.setTimeout(()=>setCopied(false),1200)}}><Copy size={15}/>{copied?'Copied':'Copy invite'}</button></div><div className="details-heading">Members <span>{roomMembers.length} · {onlineRoomUsers.length} online</span></div>{roomMembers.map((m)=><div className="member-row" key={m.user_id}><span className="avatar-small">{m.display_name.slice(0,1).toUpperCase()}</span><span>{m.display_name}{m.user_id===user?.id?' (you)':''}{roomMemberRoles[m.user_id]&&roomMemberRoles[m.user_id]!=='member'?<small className="member-role-label">{roomMemberRoles[m.user_id]}</small>:null}</span>{user&&roomMemberRoles[user.id]==='owner'&&m.user_id!==user.id?<button className="member-role-toggle" onClick={()=>setRoomRole(m.user_id,roomMemberRoles[m.user_id]||'member')}>{roomMemberRoles[m.user_id]==='moderator'?'Remove mod':'Make mod'}</button>:null}<span className={'presence-indicator '+(onlineRoomUsers.includes(m.user_id)?'online':'')} title={onlineRoomUsers.includes(m.user_id)?'Online':'Offline'}/></div>)}</>:
-         activeView==='chat'&&other?<><div className={'details-heading '+(equippedCosmetics[other.id]?.['profile-effects']?'profile-effect-active':'')}>Profile</div><div className={'profile-mini '+(equippedCosmetics[other.id]?.['profile-frames']?'profile-frame-active ':'')+(equippedCosmetics[other.id]?.['profile-effects']?'profile-effect-active':'')} style={{backgroundColor:other.profile_primary_color||'#202943',borderColor:other.profile_accent_color||'#59638a'}}> {other.profile_banner_url&&<div className="profile-mini-cover" style={{backgroundImage:`linear-gradient(90deg,#11182b99,#11182b33),url("${other.profile_banner_url}")`}}/>}{equippedCosmetics[other.id]?.['profile-frames']&&<div className="profile-mini-frame"><ShopCosmeticArt category="profile-frames" index={Number(equippedCosmetics[other.id]['profile-frames'].slice(-2))-1} name="Profile frame"/></div>}{equippedCosmetics[other.id]?.['profile-effects']&&<div className="profile-mini-effect"><ShopCosmeticArt category="profile-effects" index={Number(equippedCosmetics[other.id]['profile-effects'].slice(-2))-1} name="Profile effect"/></div>}<span className={'avatar-profile '+(equippedCosmetics[other.id]?.['avatar-decorations']?'avatar-decoration-active':'')}>{other.avatar_url?<img src={other.avatar_url} alt=""/>:other.display_name.slice(0,1).toUpperCase()}{equippedCosmetics[other.id]?.['avatar-decorations']&&<ShopCosmeticArt category="avatar-decorations" index={Number(equippedCosmetics[other.id]['avatar-decorations'].slice(-2))-1} name="Avatar decoration" className="profile-mini-avatar-art"/>}</span><div className="profile-mini-nameplate">{equippedCosmetics[other.id]?.['nameplates']&&<ShopCosmeticArt category="nameplates" index={Number(equippedCosmetics[other.id]['nameplates'].slice(-2))-1} name="Nameplate"/>}<strong className={`profile-display-name font-${other.display_name_font||'default'} effect-${other.display_name_effect||'none'} ${equippedCosmetics[other.id]?.nameplates?'nameplate-active':''}`} style={{color:other.profile_accent_color||'#bca7ff'}}>{other.display_name}</strong></div><small>@{other.username}</small><p>{other.bio||'No bio added yet.'}</p><button className="discord-danger block-profile-button" disabled={!!busy} onClick={()=>toggleBlockUser(other.id)}>{blockedUsers.includes(other.id)?'Unblock user':'Block user'}</button></div></>:
+         activeView==='chat'&&other?<><div className={'details-heading '+(equippedCosmetics[other.id]?.['profile-effects']?'profile-effect-active':'')}>Profile</div><div className={'profile-mini '+(equippedCosmetics[other.id]?.['profile-frames']?'profile-frame-active ':'')+(equippedCosmetics[other.id]?.['profile-effects']?'profile-effect-active':'')} style={{backgroundColor:other.profile_primary_color||'#202943',borderColor:other.profile_accent_color||'#59638a'}}> {other.profile_banner_url&&<div className="profile-mini-cover" style={{backgroundImage:`linear-gradient(90deg,#11182b99,#11182b33),url("${other.profile_banner_url}")`}}/>}{equippedCosmetics[other.id]?.['profile-frames']&&<div className="profile-mini-frame"><ShopCosmeticArt category="profile-frames" index={Number(equippedCosmetics[other.id]['profile-frames'].slice(-2))-1} name="Profile frame"/></div>}{equippedCosmetics[other.id]?.['profile-effects']&&<div className="profile-mini-effect"><ShopCosmeticArt category="profile-effects" index={Number(equippedCosmetics[other.id]['profile-effects'].slice(-2))-1} name="Profile effect"/></div>}<span className={'avatar-profile '+(equippedCosmetics[other.id]?.['avatar-decorations']?'avatar-decoration-active':'')}>{other.avatar_url?<img src={other.avatar_url} alt=""/>:other.display_name.slice(0,1).toUpperCase()}{equippedCosmetics[other.id]?.['avatar-decorations']&&<ShopCosmeticArt category="avatar-decorations" index={Number(equippedCosmetics[other.id]['avatar-decorations'].slice(-2))-1} name="Avatar decoration" className="profile-mini-avatar-art"/>}</span><div className="profile-mini-nameplate">{equippedCosmetics[other.id]?.['nameplates']&&<ShopCosmeticArt category="nameplates" index={Number(equippedCosmetics[other.id]['nameplates'].slice(-2))-1} name="Nameplate"/>}<strong className={`profile-display-name font-${other.display_name_font||'default'} effect-${other.display_name_effect||'none'} ${equippedCosmetics[other.id]?.nameplates?'nameplate-active':''}`} style={{color:other.profile_accent_color||'#bca7ff'}}>{other.display_name}</strong></div><small>@{other.username}{other.pronouns ? ` · ${other.pronouns}` : ''}</small>{other.custom_status&&<p className="profile-mini-status">{other.status_emoji||'💬'} {other.custom_status}</p>}<p>{other.bio||'No bio added yet.'}</p><button className="discord-danger block-profile-button" disabled={!!busy} onClick={()=>toggleBlockUser(other.id)}>{blockedUsers.includes(other.id)?'Unblock user':'Block user'}</button></div></>:
         <><div className="details-heading">Your friends</div>{friends.slice(0,8).map((p)=><button className="member-row member-button" key={p.id} onClick={()=>openPrivate(p)}><span className="avatar-small">{p.display_name.slice(0,1).toUpperCase()}</span><span>{p.display_name}</span></button>)}{friends.length===0&&<p className="details-empty">Friends you accept will appear here.</p>}<div className="details-tip"><ShieldCheck size={18}/><p>Private conversations remain available to their original members after unfriending, unless blocked.</p></div></>}
       </aside>
 
