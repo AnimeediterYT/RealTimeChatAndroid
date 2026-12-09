@@ -493,7 +493,10 @@ export default function Page() {
       if (callbackError) {
         setAuthError('Email confirmation failed. Request a new confirmation email and try again.')
       } else if (callback.searchParams.has('code')) {
-        const { error } = await supabase.auth.exchangeCodeForSession(callbackUrl)
+        const code = callback.searchParams.get('code')
+        const { error } = code
+          ? await supabase.auth.exchangeCodeForSession(code)
+          : { error: new Error('Missing confirmation code') }
         if (error) setAuthError('Email confirmation could not be completed. Request a new link and try again.')
         else {
           setSignupAwaitingConfirmation(false)
