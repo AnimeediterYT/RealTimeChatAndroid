@@ -5,7 +5,7 @@ The `pnpm qa:security` suite is a bounded adversarial API check for the local Su
 ## Safety boundary
 
 - The runner reads the local Supabase API URL and refuses to run unless it is plain HTTP on loopback (`localhost`, `127.0.0.1` or `::1`).
-- It creates disposable `@bubble.local` accounts and deletes them in a `finally` cleanup.
+- It creates disposable `@bubble.local` accounts and test rooms, then deletes both in a `finally` cleanup.
 - It does not contact the production Supabase project, Vercel deployment, real users, FCM, or external services.
 - The load is intentionally bounded: 48 concurrent message inserts, plus a small number of negative authorization and validation probes. This is a regression test, not a DDoS benchmark.
 
