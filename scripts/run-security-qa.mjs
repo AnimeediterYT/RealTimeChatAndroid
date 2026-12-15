@@ -41,6 +41,7 @@ const admin = createClient(values.API_URL, values.SERVICE_ROLE_KEY, {
 })
 const runId = randomUUID().replace(/-/g, '').slice(0, 10)
 const users = []
+const createdRoomIds = []
 let messageInsertAttempts = 0
 let acceptedTraffic = 0
 
@@ -91,6 +92,7 @@ try {
     p_room_id: roomId,
     p_display_name: null,
   }), 'Owner room creation')
+  createdRoomIds.push(roomId)
 
   await Promise.all(members.slice(1).map(async (member) => {
     requireNoError(await member.client.rpc('join_chat_room', {
@@ -122,6 +124,7 @@ try {
     p_room_id: secondRoomId,
     p_display_name: null,
   }), 'Second isolated room creation')
+  createdRoomIds.push(secondRoomId)
   const crossRoomRead = await owner.client.from('chat_messages').select('id').eq('room_id', secondRoomId)
   assert(!crossRoomRead.error && (crossRoomRead.data || []).length === 0, 'A member could read a room they had not joined.')
   const crossRoomWrite = await insertMessage(owner, secondRoomId, 'cross-room write')
@@ -198,6 +201,10 @@ try {
 
   console.log(`[Security QA] PASS: ${messageInsertAttempts} message insert attempts; ${acceptedTraffic} concurrent messages accepted; room isolation, spoofing, role boundaries, validation and rate limiting held.`)
 } finally {
+  if (createdRoomIds.length > 0) {
+    const { error } = await admin.from('chat_rooms').delete().in('room_id', createdRoomIds)
+    if (error) console.warn('[Security QA] Could not remove disposable test rooms:', error.message)
+  }
   await Promise.all(users.map(async (user) => {
     await user.client?.auth.signOut().catch(() => undefined)
     await admin.auth.admin.deleteUser(user.id).catch(() => undefined)
