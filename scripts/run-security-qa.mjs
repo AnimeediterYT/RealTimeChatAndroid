@@ -73,7 +73,7 @@ async function insertMessage(user, roomId, body, extra = {}) {
     room_id: roomId,
     body,
     ...extra,
-  }).select('id,sender_id,sender_name').single()
+  }).select('id,sender_id,sender_name,body').single()
 }
 
 try {
@@ -168,7 +168,7 @@ try {
   const trafficFailures = traffic.filter((result) => result.error)
   assert(trafficFailures.length === 0, `Expected 48 bounded concurrent messages to succeed; ${trafficFailures.length} failed. First: ${trafficFailures[0]?.error?.message}`)
   acceptedTraffic = traffic.length
-  const sqlPayload = traffic[0].data?.body
+  assert(traffic[0].data?.body === "'; DROP TABLE public.chat_messages; --", 'SQL-looking message content was not stored as inert text.')
   const tableStillExists = await owner.client.from('chat_messages').select('id').eq('room_id', roomId).limit(1)
   assert(!tableStillExists.error, 'A SQL-looking message payload damaged the message table.')
 
@@ -180,12 +180,14 @@ try {
   assert(Boolean(overflow.error), 'The ninth message inside the 10-second window was not rate limited.')
   assert(/too quickly|rate|limit/i.test(overflow.error.message), `Unexpected rate-limit rejection: ${overflow.error.message}`)
 
-  const ownerChannel = requireNoError(await owner.client.rpc('create_room_channel', {
+  requireNoError(await owner.client.rpc('create_room_channel', {
     p_room_id: roomId,
     p_name: 'qa-verified-channel',
     p_channel_type: 'text',
   }), 'Owner channel creation')
-  assert(ownerChannel?.slug === 'qa-verified-channel', 'The room owner could not create a valid text channel.')
+  const ownerChannel = await owner.client.from('room_channels').select('slug')
+    .eq('room_id', roomId).eq('slug', 'qa-verified-channel').maybeSingle()
+  assert(!ownerChannel.error && ownerChannel.data?.slug === 'qa-verified-channel', 'The room owner could not create a valid text channel.')
 
   console.log(`[Security QA] PASS: ${requestCount} API requests; ${acceptedTraffic} concurrent messages accepted; room isolation, spoofing, role boundaries, validation and rate limiting held.`)
 } finally {
