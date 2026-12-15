@@ -87,6 +87,8 @@ jobs:
         run: supabase db reset
       - name: Run database security and collaboration tests
         run: supabase test db
+      - name: Run isolated adversarial API and traffic checks
+        run: pnpm qa:security
   # This one-off job runs only when the latest push commit explicitly contains [upgrade-next].
   # Re-run this isolated patch only on the explicit upgrade marker push.
   upgrade-dependencies:
