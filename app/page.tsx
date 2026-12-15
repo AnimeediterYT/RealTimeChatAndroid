@@ -991,8 +991,8 @@ export default function Page() {
     const { data: sessionData } = await supabase.auth.getSession()
     const guestDisplayName = guestName.trim() || localStorage.getItem('bubble_guest_display_name') || ''
     if (sessionData.session?.user.is_anonymous && !guestDisplayName) { setRoomError('Set a guest name before reopening this room.'); setRoomLoading(false); return }
-    const { error } = await supabase.rpc('join_chat_room', { p_room_id: code, p_display_name: sessionData.session?.user.is_anonymous ? guestDisplayName : null })
-    if (error) setRoomError(error.message || 'Could not reopen this room. Check your session and try again.')
+    const { data, error } = await supabase.rpc('join_chat_room', { p_room_id: code, p_display_name: sessionData.session?.user.is_anonymous ? guestDisplayName : null })
+    if (error || data !== code) setRoomError('That room code is unavailable or too many join attempts were made. Wait a minute and retry.')
     else {
       setRoom(code); setRoomInput(code); setRoomOpen(true); setActiveView('chat'); setMobileSidebarOpen(false)
       window.history.replaceState({}, '', `?room=${code}`)
@@ -1040,8 +1040,8 @@ export default function Page() {
     setRoomLoading(true); setRoomError('')
     if (!(await ensureRoomSession())) { setRoomLoading(false); return }
     const { data: sessionData } = await supabase.auth.getSession()
-    const { error } = await supabase.rpc('join_chat_room', { p_room_id: next, p_display_name: sessionData.session?.user.is_anonymous ? guestName.trim() : null })
-    if (error) setRoomError('Could not join this room. Check the code and try again.')
+    const { data, error } = await supabase.rpc('join_chat_room', { p_room_id: next, p_display_name: sessionData.session?.user.is_anonymous ? guestName.trim() : null })
+    if (error || data !== next) setRoomError('That room code is unavailable or too many join attempts were made. Wait a minute and retry.')
     else { setRoom(next); setRoomOpen(true); rememberRoom(next); window.history.replaceState({}, '', `?room=${next}`) }
     setRoomLoading(false)
   }
