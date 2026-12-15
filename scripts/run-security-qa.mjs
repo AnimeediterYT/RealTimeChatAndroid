@@ -41,7 +41,7 @@ const admin = createClient(values.API_URL, values.SERVICE_ROLE_KEY, {
 })
 const runId = randomUUID().replace(/-/g, '').slice(0, 10)
 const users = []
-let requestCount = 0
+let messageInsertAttempts = 0
 let acceptedTraffic = 0
 
 async function createTestUser(index) {
@@ -68,7 +68,7 @@ async function createTestUser(index) {
 }
 
 async function insertMessage(user, roomId, body, extra = {}) {
-  requestCount += 1
+  messageInsertAttempts += 1
   return user.client.from('chat_messages').insert({
     room_id: roomId,
     body,
@@ -196,7 +196,7 @@ try {
     .eq('room_id', roomId).eq('slug', 'qa-verified-channel').maybeSingle()
   assert(!ownerChannel.error && ownerChannel.data?.slug === 'qa-verified-channel', 'The room owner could not create a valid text channel.')
 
-  console.log(`[Security QA] PASS: ${requestCount} API requests; ${acceptedTraffic} concurrent messages accepted; room isolation, spoofing, role boundaries, validation and rate limiting held.`)
+  console.log(`[Security QA] PASS: ${messageInsertAttempts} message insert attempts; ${acceptedTraffic} concurrent messages accepted; room isolation, spoofing, role boundaries, validation and rate limiting held.`)
 } finally {
   await Promise.all(users.map(async (user) => {
     await user.client?.auth.signOut().catch(() => undefined)
