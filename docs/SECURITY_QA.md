@@ -11,7 +11,7 @@ The `pnpm qa:security` suite is a bounded adversarial API check for the local Su
 
 ## Attack and failure classes covered
 
-- Room membership IDOR: reading or writing messages in rooms the caller has not joined.
+- Room membership IDOR: reading or writing messages in rooms the caller has not joined.\n- Room-code enumeration: 20 failed join attempts per account per minute; unknown and throttled codes return the same neutral result.
 - Cross-room IDOR: using a valid room identifier without membership.
 - Identity spoofing: supplying another user's `sender_id` and a forged sender name.
 - Privilege escalation: non-moderators creating channels and non-owners changing member roles.
