@@ -202,7 +202,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   expect(cosmeticLayers!.effectBottom, 'profile effect ends before editable fields').toBeLessThanOrEqual(cosmeticLayers!.fieldsTop)
   await expect(page.locator('.profile-edit-avatar-art')).toBeVisible()
   await expect(page.locator('.profile-edit-nameplate svg')).toBeVisible()
-  await page.getByRole('textbox', { name: 'Display name', exact: true }).fill('QA Alice Mobile')
+  await page.locator('.profile-fields label').filter({ hasText: /^Display name/ }).locator('input').fill('QA Alice Mobile')
   await page.getByLabel('About me').fill('Mobile QA profile update.')
   await page.getByLabel('Profile primary colour').fill('#6d5ce7')
   await page.getByLabel('Profile accent colour').fill('#79e7f1')
