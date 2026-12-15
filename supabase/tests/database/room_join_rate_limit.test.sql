@@ -1,7 +1,11 @@
 create extension if not exists pgtap with schema extensions;
 
 begin;
-select plan(5);
+select plan(7);
+
+select has_table('private', 'room_join_rate_limits', 'private room-join rate-limit table exists');
+select ok(not has_table_privilege('authenticated', 'private.room_join_rate_limits', 'SELECT'),
+  'clients cannot inspect the private room-join rate-limit counters');
 
 insert into auth.users(id, aud, role, email, encrypted_password, email_confirmed_at,
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at, is_anonymous)
@@ -38,6 +42,7 @@ set local role authenticated;
 select is(public.join_chat_room('JNR001', null), 'JNR001',
   'room joining is allowed again after the rate-limit window');
 
+reset role;
 select is(
   (select attempt_count from private.room_join_rate_limits
    where user_id='a9000000-0000-4000-8000-000000000001'),
