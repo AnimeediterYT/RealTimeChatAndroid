@@ -111,6 +111,13 @@ try {
   const outsiderWrite = await insertMessage(outsider, roomId, 'unauthorized outsider write')
   assert(Boolean(outsiderWrite.error), 'A non-member successfully wrote to a room.')
 
+  const joinProbes = await Promise.all(Array.from({ length: 20 }, () =>
+    outsider.client.rpc('join_chat_room', { p_room_id: 'ZZZ999', p_display_name: null }),
+  ))
+  assert(joinProbes.every((result) => !result.error && result.data === null), 'Unknown room-code probes did not return the same neutral response.')
+  const throttledJoin = await outsider.client.rpc('join_chat_room', { p_room_id: roomId, p_display_name: null })
+  assert(!throttledJoin.error && throttledJoin.data === null, 'Room-code discovery was not throttled after 20 attempts.')
+
   requireNoError(await outsider.client.rpc('create_chat_room', {
     p_room_id: secondRoomId,
     p_display_name: null,
