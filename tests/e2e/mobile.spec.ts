@@ -286,6 +286,14 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await page.getByRole('button', { name: 'Send room message' }).click()
   await expect(page.getByText('QA room message from Alice')).toBeVisible()
 
+  // Treat hostile markup as plain message text; it must never execute as HTML.
+  const xssPayload = '<img src=x onerror=window.__bubbleXss=1>'
+  await page.getByRole('textbox', { name: 'Room message', exact: true }).fill(xssPayload)
+  await page.getByRole('button', { name: 'Send room message' }).click()
+  await expect(page.getByText(xssPayload, { exact: true })).toBeVisible()
+  await expect(page.locator('.message-row img[src="x"]')).toHaveCount(0)
+  expect(await page.evaluate(() => Boolean((window as Window & { __bubbleXss?: boolean }).__bubbleXss))).toBe(false)
+
   const originalMessage = page.locator('.message-row').filter({ hasText: 'QA room message from Alice' })
   await originalMessage.getByRole('button', { name: 'Reply' }).click()
   await expect(page.locator('.replying-banner')).toBeVisible()
