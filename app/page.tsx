@@ -737,17 +737,34 @@ export default function Page() {
   }
   const saveProfile = async () => {
     if (!supabase || !user || user.is_anonymous || busy) return
-    setBusy('profile'); setAuthError(''); setProfileSaveMessage('')
-    const { error: profileError } = await supabase.from('profiles').upsert({
-      id: user.id, username: username.trim().toLowerCase(), display_name: displayName.trim(),
-      bio: bio.trim(), pronouns: pronouns.trim(), custom_status: customStatus.trim(), status_emoji: statusEmoji.trim(), avatar_url: avatarUrl || null, profile_banner_url: profileBannerUrl || null, profile_primary_color: profilePrimaryColor, profile_accent_color: profileAccentColor, display_name_font: displayNameFont, display_name_effect: displayNameEffect,
-    })
-    if (profileError) setAuthError(profileError?.code === '23505' ? 'That username is already taken.' : 'Could not save every profile change. Please retry.')
-    else {
-      await loadSocial(user)
-      setProfileSaveMessage('Profile saved. Your updated look is now visible to other members.')
+    const normalizedUsername = username.trim().toLowerCase()
+    const normalizedDisplayName = displayName.trim()
+    setProfileSaveMessage('')
+    if (!/^[a-z0-9_]{3,32}$/.test(normalizedUsername)) {
+      setAuthError('Username must be 3–32 characters and use only letters, numbers or underscores.')
+      return
     }
-    setBusy('')
+    if (!normalizedDisplayName || normalizedDisplayName.length > 80) {
+      setAuthError('Display name must contain 1–80 characters.')
+      return
+    }
+    setBusy('profile')
+    setAuthError('')
+    try {
+      const { error: profileError } = await supabase.from('profiles').upsert({
+        id: user.id, username: normalizedUsername, display_name: normalizedDisplayName,
+        bio: bio.trim(), pronouns: pronouns.trim(), custom_status: customStatus.trim(), status_emoji: statusEmoji.trim(), avatar_url: avatarUrl || null, profile_banner_url: profileBannerUrl || null, profile_primary_color: profilePrimaryColor, profile_accent_color: profileAccentColor, display_name_font: displayNameFont, display_name_effect: displayNameEffect,
+      })
+      if (profileError) setAuthError(profileError.code === '23505' ? 'That username is already taken.' : 'Could not save every profile change. Please retry.')
+      else {
+        await loadSocial(user)
+        setProfileSaveMessage('Profile saved. Your updated look is now visible to other members.')
+      }
+    } catch {
+      setAuthError('A network error interrupted the profile save. Check your connection and retry.')
+    } finally {
+      setBusy('')
+    }
   }
   const uploadProfileBanner = async (file?: File) => {
     if (!supabase || !user || user.is_anonymous || !file || busy) return
@@ -755,27 +772,44 @@ export default function Page() {
       setAuthError('Choose a PNG, JPG, or WebP banner under 2 MB.')
       return
     }
-    setBusy('banner'); setAuthError('')
-    const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
-    const path = `${user.id}/banner-${crypto.randomUUID()}.${extension}`
-    const { error } = await supabase.storage.from('avatars').upload(path,file,{contentType:file.type,upsert:false})
-    if (error) setAuthError('Could not upload your profile banner. Please retry.')
-    else {
-      const { data } = supabase.storage.from('avatars').getPublicUrl(path)
-      setProfileBannerUrl(data.publicUrl)
+    setBusy('banner')
+    setAuthError('')
+    try {
+      const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
+      const path = `${user.id}/banner-${crypto.randomUUID()}.${extension}`
+      const { error } = await supabase.storage.from('avatars').upload(path,file,{contentType:file.type,upsert:false})
+      if (error) setAuthError('Could not upload your profile banner. Please retry.')
+      else {
+        const { data } = supabase.storage.from('avatars').getPublicUrl(path)
+        setProfileBannerUrl(data.publicUrl)
+      }
+    } catch {
+      setAuthError('A network error interrupted the banner upload. Check your connection and retry.')
+    } finally {
+      setBusy('')
     }
-    setBusy('')
   }
   const uploadAvatar = async (file?: File) => {
     if (!supabase || !user || user.is_anonymous || !file || busy) return
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) { setAuthError('Choose a PNG, JPG, or WebP image under 2 MB.'); return }
-    setBusy('avatar'); setAuthError('')
-    const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
-    const path = `${user.id}/${crypto.randomUUID()}.${extension}`
-    const { error } = await supabase.storage.from('avatars').upload(path, file, { contentType: file.type, upsert: false })
-    if (error) setAuthError('Could not upload your profile photo. Please retry.')
-    else { const { data } = supabase.storage.from('avatars').getPublicUrl(path); setAvatarUrl(data.publicUrl); const { error: updateError } = await supabase.from('profiles').update({ avatar_url: data.publicUrl }).eq('id', user.id); if (updateError) setAuthError('Photo uploaded, but profile could not be updated. Save your profile to retry.') }
-    setBusy('')
+    setBusy('avatar')
+    setAuthError('')
+    try {
+      const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
+      const path = `${user.id}/${crypto.randomUUID()}.${extension}`
+      const { error } = await supabase.storage.from('avatars').upload(path, file, { contentType: file.type, upsert: false })
+      if (error) setAuthError('Could not upload your profile photo. Please retry.')
+      else {
+        const { data } = supabase.storage.from('avatars').getPublicUrl(path)
+        setAvatarUrl(data.publicUrl)
+        const { error: updateError } = await supabase.from('profiles').update({ avatar_url: data.publicUrl }).eq('id', user.id)
+        if (updateError) setAuthError('Photo uploaded, but profile could not be updated. Save your profile to retry.')
+      }
+    } catch {
+      setAuthError('A network error interrupted the photo upload. Check your connection and retry.')
+    } finally {
+      setBusy('')
+    }
   }
   const sendRequest = async (target: Profile) => { if (!supabase || !user || busy) return; setBusy(target.id); setAuthError(''); const { error } = await supabase.from('friend_requests').insert({ sender_id: user.id, receiver_id: target.id, status: 'pending' }); if (error) setAuthError(error.code === '23505' ? 'A request already exists for this person.' : 'Could not send friend request. Please retry.'); await loadSocial(user); setBusy('') }
   const requestAction = async (name: 'accept_friend_request' | 'reject_friend_request' | 'cancel_friend_request', id: string) => { if (!supabase || !user) return; setBusy(id); const { error } = await supabase.rpc(name, { p_request_id: id }); if (error) setAuthError(error.message); else setRequests((previous) => previous.filter((request) => request.id !== id)); await loadSocial(user); if (!error) setRequests((previous) => previous.filter((request) => request.id !== id)); setBusy('') }
@@ -1196,7 +1230,7 @@ export default function Page() {
 
           {activeView==='discover'&&<div className="page-stage"><div className="page-intro"><div><p className="eyebrow">FIND YOUR PEOPLE</p><h1>Discover</h1><p>Search public profiles by username or display name.</p></div></div>{user?.is_anonymous?<div className="notice-panel">Sign in with a registered account to send friend requests.</div>:<><div className="discover-search"><Search size={18}/><input value={search} onChange={(e)=>setSearch(e.target.value)} placeholder="Search usernames or display names"/></div>{results.length===0?<div className="empty-panel"><Compass size={30}/><h2>Search for someone</h2><p>Type a name or username to find people and send a request.</p></div>:<div className="people-list">{results.map((p)=><div className="person-row" key={p.id}><span className="avatar-large">{p.avatar_url?<img src={p.avatar_url} alt=""/>:p.display_name.slice(0,1).toUpperCase()}</span><div className="person-copy"><strong>{p.display_name}</strong><small>@{p.username}</small></div><button className="discord-secondary" onClick={()=>sendRequest(p)} disabled={!!busy||friendships.some((f)=>(f.user_a===user?.id&&f.user_b===p.id)||(f.user_b===user?.id&&f.user_a===p.id))||requests.some((r)=>(r.sender_id===user?.id&&r.receiver_id===p.id)||(r.receiver_id===user?.id&&r.sender_id===p.id))}><UserPlus size={16}/>{friends.some((friend)=>friend.id===p.id)?'Friends':requests.some((r)=>(r.sender_id===user?.id&&r.receiver_id===p.id)||(r.receiver_id===user?.id&&r.sender_id===p.id))?'Request pending':'Add friend'}</button></div>)}</div>}</>}</div>}
 
-          {activeView==='profile'&&<div className="page-stage"><div className="page-intro"><div><p className="eyebrow">ACCOUNT</p><h1>Profile and settings</h1><p>Update how people see you across Bubble Chat.</p></div><button type="button" className="discord-secondary" onClick={()=>setActiveView('shop')}><Sparkles size={15}/> Customize profile</button></div>{user?.is_anonymous?<div className="notice-panel">Guest profiles are temporary. Create an account to save a profile photo, username and bio.</div>:<div className={'profile-editor '+(equippedCosmetics[user?.id||'']?.['profile-frames']?'profile-frame-active ':'')+(equippedCosmetics[user?.id||'']?.['profile-effects']?'profile-effect-active':'')}>{equippedCosmetics[user?.id||'']?.['profile-effects']&&<div className="profile-edit-effect"><ShopCosmeticArt category="profile-effects" index={Number((equippedCosmetics[user?.id||'']?.['profile-effects']||'').slice(-2))-1} name="Equipped profile effect"/></div>}{equippedCosmetics[user?.id||'']?.['profile-frames']&&<div className="profile-edit-frame"><ShopCosmeticArt category="profile-frames" index={Number((equippedCosmetics[user?.id||'']?.['profile-frames']||'').slice(-2))-1} name="Equipped profile frame"/></div>}<div className="profile-cover" style={{backgroundImage:profileBannerUrl?`linear-gradient(90deg,#11182bcc,#11182b55),url("${profileBannerUrl}")`:undefined,backgroundColor:profilePrimaryColor}}><Sparkles size={22}/><span>YOUR BUBBLE PROFILE</span></div><div className="profile-edit-body"><div className={'profile-edit-avatar '+(equippedCosmetics[user?.id||'']?.['avatar-decorations']?'avatar-decoration-active':'')}>{avatarUrl?<img src={avatarUrl} alt="Profile avatar"/>:(displayName||username||'B') .slice(0,1).toUpperCase()}{equippedCosmetics[user?.id||'']?.['avatar-decorations']&&<ShopCosmeticArt category="avatar-decorations" index={Number((equippedCosmetics[user?.id||'']?.['avatar-decorations']||'').slice(-2))-1} name="Equipped avatar decoration" className="profile-edit-avatar-art"/>}</div><div className="profile-cosmetic-preview"><div className="profile-edit-nameplate">{equippedCosmetics[user?.id||'']?.['nameplates']&&<ShopCosmeticArt category="nameplates" index={Number((equippedCosmetics[user?.id||'']?.['nameplates']||'').slice(-2))-1} name="Equipped nameplate"/>}<strong className={`profile-display-name font-${displayNameFont} effect-${displayNameEffect} ${equippedCosmetics[user?.id||'']?.['nameplates']?'nameplate-active':''}`} style={{color:profileAccentColor}}>{displayName||username||'Your name'}</strong></div><small>{SHOP_CATALOG.find((item)=>item.id===equippedCosmetics[user?.id||'']?.['profile-effects'])?.name||'No profile effect equipped'}</small></div><label className="discord-secondary upload-control"><ImagePlus size={16}/> Change avatar<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e)=>uploadAvatar(e.target.files?.[0])}/></label><div className="profile-fields"><label>Display name<input value={displayName} onChange={(e)=>setDisplayName(e.target.value)} maxLength={80}/><small className="profile-character-count">{displayName.length}/80</small></label><label>Username<input value={username} onChange={(e)=>setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g,'').slice(0,32))} maxLength={32}/><small className="profile-character-count">{username.length}/32 · letters, numbers and underscores</small></label><label>Pronouns <input value={pronouns} onChange={(e)=>setPronouns(e.target.value)} placeholder="e.g. they/them" maxLength={40}/></label><label>About me<textarea value={bio} onChange={(e)=>setBio(e.target.value)} maxLength={190} rows={4} placeholder="Tell people a little about yourself…"/><small className="profile-character-count">{bio.length}/190</small></label><label>Custom status <input value={customStatus} onChange={(e)=>setCustomStatus(e.target.value)} maxLength={128} placeholder="What are you up to?"/><small className="profile-character-count">{customStatus.length}/128</small></label><div className="profile-status-emoji-field"><label>Status emoji<input value={statusEmoji} onChange={(e)=>setStatusEmoji(e.target.value)} maxLength={8} placeholder="✨"/></label><div className="profile-emoji-options" aria-label="Quick status emoji choices">{['✨','🎮','🎧','💬','🌙','🔥','💜'].map((emoji)=><button type="button" key={emoji} aria-label={'Use '+emoji+' as status emoji'} aria-pressed={statusEmoji===emoji} className={statusEmoji===emoji?'is-selected':''} onClick={()=>setStatusEmoji(emoji)}>{emoji}</button>)}</div></div></div><section className="profile-live-preview" aria-label="Live profile preview" style={{backgroundColor:profilePrimaryColor,borderColor:profileAccentColor}}>
+          {activeView==='profile'&&<div className="page-stage"><div className="page-intro"><div><p className="eyebrow">ACCOUNT</p><h1>Profile and settings</h1><p>Update how people see you across Bubble Chat.</p></div><button type="button" className="discord-secondary" onClick={()=>setActiveView('shop')}><Sparkles size={15}/> Customize profile</button></div>{user?.is_anonymous?<div className="notice-panel">Guest profiles are temporary. Create an account to save a profile photo, username and bio.</div>:<div className={'profile-editor '+(equippedCosmetics[user?.id||'']?.['profile-frames']?'profile-frame-active ':'')+(equippedCosmetics[user?.id||'']?.['profile-effects']?'profile-effect-active':'')}>{equippedCosmetics[user?.id||'']?.['profile-effects']&&<div className="profile-edit-effect"><ShopCosmeticArt category="profile-effects" index={Number((equippedCosmetics[user?.id||'']?.['profile-effects']||'').slice(-2))-1} name="Equipped profile effect"/></div>}{equippedCosmetics[user?.id||'']?.['profile-frames']&&<div className="profile-edit-frame"><ShopCosmeticArt category="profile-frames" index={Number((equippedCosmetics[user?.id||'']?.['profile-frames']||'').slice(-2))-1} name="Equipped profile frame"/></div>}<div className="profile-cover" style={{backgroundImage:profileBannerUrl?`linear-gradient(90deg,#11182bcc,#11182b55),url("${profileBannerUrl}")`:undefined,backgroundColor:profilePrimaryColor}}><Sparkles size={22}/><span>YOUR BUBBLE PROFILE</span></div><div className="profile-edit-body"><div className={'profile-edit-avatar '+(equippedCosmetics[user?.id||'']?.['avatar-decorations']?'avatar-decoration-active':'')}>{avatarUrl?<img src={avatarUrl} alt="Profile avatar"/>:(displayName||username||'B') .slice(0,1).toUpperCase()}{equippedCosmetics[user?.id||'']?.['avatar-decorations']&&<ShopCosmeticArt category="avatar-decorations" index={Number((equippedCosmetics[user?.id||'']?.['avatar-decorations']||'').slice(-2))-1} name="Equipped avatar decoration" className="profile-edit-avatar-art"/>}</div><div className="profile-cosmetic-preview"><div className="profile-edit-nameplate">{equippedCosmetics[user?.id||'']?.['nameplates']&&<ShopCosmeticArt category="nameplates" index={Number((equippedCosmetics[user?.id||'']?.['nameplates']||'').slice(-2))-1} name="Equipped nameplate"/>}<strong className={`profile-display-name font-${displayNameFont} effect-${displayNameEffect} ${equippedCosmetics[user?.id||'']?.['nameplates']?'nameplate-active':''}`} style={{color:profileAccentColor}}>{displayName||username||'Your name'}</strong></div><small>{SHOP_CATALOG.find((item)=>item.id===equippedCosmetics[user?.id||'']?.['profile-effects'])?.name||'No profile effect equipped'}</small></div><label className="discord-secondary upload-control"><ImagePlus size={16}/> Change avatar<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e)=>uploadAvatar(e.target.files?.[0])}/></label><div className="profile-fields"><label>Display name<input aria-label="Display name" value={displayName} onChange={(e)=>setDisplayName(e.target.value)} maxLength={80}/><small className="profile-character-count">{displayName.length}/80</small></label><label>Username<input value={username} onChange={(e)=>setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g,'').slice(0,32))} maxLength={32}/><small className="profile-character-count">{username.length}/32 · letters, numbers and underscores</small></label><label>Pronouns <input value={pronouns} onChange={(e)=>setPronouns(e.target.value)} placeholder="e.g. they/them" maxLength={40}/></label><label>About me<textarea value={bio} onChange={(e)=>setBio(e.target.value)} maxLength={190} rows={4} placeholder="Tell people a little about yourself…"/><small className="profile-character-count">{bio.length}/190</small></label><label>Custom status <input value={customStatus} onChange={(e)=>setCustomStatus(e.target.value)} maxLength={128} placeholder="What are you up to?"/><small className="profile-character-count">{customStatus.length}/128</small></label><div className="profile-status-emoji-field"><label>Status emoji<input value={statusEmoji} onChange={(e)=>setStatusEmoji(e.target.value)} maxLength={8} placeholder="✨"/></label><div className="profile-emoji-options" aria-label="Quick status emoji choices">{['✨','🎮','🎧','💬','🌙','🔥','💜'].map((emoji)=><button type="button" key={emoji} aria-label={'Use '+emoji+' as status emoji'} aria-pressed={statusEmoji===emoji} className={statusEmoji===emoji?'is-selected':''} onClick={()=>setStatusEmoji(emoji)}>{emoji}</button>)}</div></div></div><section className="profile-live-preview" aria-label="Live profile preview" style={{backgroundColor:profilePrimaryColor,borderColor:profileAccentColor}}>
   <div className="profile-live-preview-label"><span>LIVE PREVIEW</span><small>Updates as you customise</small></div>
   {equippedCosmetics[user?.id||'']?.['profile-effects']&&<div className="profile-live-effect"><ShopCosmeticArt category="profile-effects" index={Number((equippedCosmetics[user?.id||'']?.['profile-effects']||'').slice(-2))-1} name="Equipped profile effect"/></div>}
   {equippedCosmetics[user?.id||'']?.['profile-frames']&&<div className="profile-live-frame"><ShopCosmeticArt category="profile-frames" index={Number((equippedCosmetics[user?.id||'']?.['profile-frames']||'').slice(-2))-1} name="Equipped profile frame"/></div>}
