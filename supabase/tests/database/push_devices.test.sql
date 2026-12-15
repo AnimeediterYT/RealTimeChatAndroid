@@ -26,7 +26,7 @@ insert into auth.users(id, aud, role, email, encrypted_password, email_confirmed
 values
   ('f9000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'push-a@example.test', '', now(),
    '{"provider":"email","providers":["email"]}', '{}', now(), now(), false),
-  ('f9000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'push-b@example.test', '', now(),
+  ('f9000001-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'push-b@example.test', '', now(),
    '{"provider":"email","providers":["email"]}', '{}', now(), now(), false);
 
 set local role authenticated;
@@ -37,8 +37,8 @@ values ('f9000000-0000-4000-8000-000000000001', 'fcm-test-token-user-a-000000000
 select is((select count(*)::int from public.push_devices), 1,
   'a signed-in user can register and read their own token');
 
-select set_config('request.jwt.claim.sub', 'f9000000-0000-4000-8000-000000000002', true);
-select set_config('request.jwt.claims', '{"sub":"f9000000-0000-4000-8000-000000000002","role":"authenticated"}', true);
+select set_config('request.jwt.claim.sub', 'f9000001-0000-4000-8000-000000000002', true);
+select set_config('request.jwt.claims', '{"sub":"f9000001-0000-4000-8000-000000000002","role":"authenticated"}', true);
 select is((select count(*)::int from public.push_devices), 0,
   'a different user cannot see another account token');
 select throws_ok(
