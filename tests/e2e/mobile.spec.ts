@@ -202,7 +202,7 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   expect(cosmeticLayers!.effectBottom, 'profile effect ends before editable fields').toBeLessThanOrEqual(cosmeticLayers!.fieldsTop)
   await expect(page.locator('.profile-edit-avatar-art')).toBeVisible()
   await expect(page.locator('.profile-edit-nameplate svg')).toBeVisible()
-  await page.getByRole('textbox', { name: 'Display name', exact: true }).fill('QA Alice Mobile')
+  await page.locator('.profile-fields label').filter({ hasText: /^Display name/ }).locator('input').fill('QA Alice Mobile')
   await page.getByLabel('About me').fill('Mobile QA profile update.')
   await page.getByLabel('Profile primary colour').fill('#6d5ce7')
   await page.getByLabel('Profile accent colour').fill('#79e7f1')
@@ -285,6 +285,14 @@ test('complete mobile product journey and responsive visual audit', async ({ pag
   await page.getByRole('textbox', { name: 'Room message', exact: true }).fill('QA room message from Alice')
   await page.getByRole('button', { name: 'Send room message' }).click()
   await expect(page.getByText('QA room message from Alice')).toBeVisible()
+
+  // Treat hostile markup as plain message text; it must never execute as HTML.
+  const xssPayload = '<img src=x onerror=window.__bubbleXss=1>'
+  await page.getByRole('textbox', { name: 'Room message', exact: true }).fill(xssPayload)
+  await page.getByRole('button', { name: 'Send room message' }).click()
+  await expect(page.getByText(xssPayload, { exact: true })).toBeVisible()
+  await expect(page.locator('.message-row img[src="x"]')).toHaveCount(0)
+  expect(await page.evaluate(() => Boolean((window as Window & { __bubbleXss?: boolean }).__bubbleXss))).toBe(false)
 
   const originalMessage = page.locator('.message-row').filter({ hasText: 'QA room message from Alice' })
   await originalMessage.getByRole('button', { name: 'Reply' }).click()
