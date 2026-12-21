@@ -78,7 +78,7 @@ export default function Page() {
   const [conversation, setConversation] = useState<PrivateConversation | null>(null); const [conversations, setConversations] = useState<PrivateConversation[]>([]); const [privateMessages, setPrivateMessages] = useState<PrivateMessage[]>([]); const [privateText, setPrivateText] = useState(''); const [hasOlderPrivateMessages, setHasOlderPrivateMessages] = useState(false); const [loadingOlderPrivateMessages, setLoadingOlderPrivateMessages] = useState(false)
   const [activeView, setActiveView] = useState<'servers' | 'chat' | 'inbox' | 'friends' | 'requests' | 'discover' | 'profile' | 'shop' | 'settings'>('servers'); const [roomMembers, setRoomMembers] = useState<RoomMember[]>([]); const [roomChannels, setRoomChannels] = useState<RoomChannel[]>([]); const [activeChannelId, setActiveChannelId] = useState(''); const [roomMemberRoles, setRoomMemberRoles] = useState<Record<string,string>>({}); const [newChannelName, setNewChannelName] = useState(''); const [roomAttachments, setRoomAttachments] = useState<Record<string, RoomAttachment[]>>({})
   const [channelsCollapsed, setChannelsCollapsed] = useState(false); const [onlineRoomUsers, setOnlineRoomUsers] = useState<string[]>([]); const [replyingTo, setReplyingTo] = useState<RoomMessage | null>(null); const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false); const [messageSearchOpen, setMessageSearchOpen] = useState(false); const [messageSearch, setMessageSearch] = useState('')
-  const [decoration, setDecoration] = useState('none'); const [profileBannerUrl, setProfileBannerUrl] = useState(''); const [profilePrimaryColor, setProfilePrimaryColor] = useState('#5865f2'); const [profileAccentColor, setProfileAccentColor] = useState('#bca7ff'); const [displayNameFont, setDisplayNameFont] = useState('default'); const [displayNameEffect, setDisplayNameEffect] = useState('none'); const [pronouns, setPronouns] = useState(''); const [customStatus, setCustomStatus] = useState(''); const [statusEmoji, setStatusEmoji] = useState(''); const [shopCategory, setShopCategory] = useState('avatar-decorations'); const [shopSearch, setShopSearch] = useState(''); const [ownedCosmeticIds, setOwnedCosmeticIds] = useState<string[]>([]); const [equippedCosmetics, setEquippedCosmetics] = useState<Record<string, Record<string, string>>>({}); const [roomReactions, setRoomReactions] = useState<MessageReaction[]>([]); const [privateReactions, setPrivateReactions] = useState<MessageReaction[]>([]); const [emojiPicker, setEmojiPicker] = useState<'room' | 'private' | null>(null); const [reactionTarget, setReactionTarget] = useState<{ messageId: string; kind: 'room' | 'private' } | null>(null); const [deviceMode, setDeviceMode] = useState<'mobile' | 'tablet' | 'desktop'>('desktop')
+  const [decoration, setDecoration] = useState('none'); const [profileBannerUrl, setProfileBannerUrl] = useState(''); const [profilePrimaryColor, setProfilePrimaryColor] = useState('#5865f2'); const [profileAccentColor, setProfileAccentColor] = useState('#bca7ff'); const [displayNameFont, setDisplayNameFont] = useState('default'); const [displayNameEffect, setDisplayNameEffect] = useState('none'); const [pronouns, setPronouns] = useState(''); const [customStatus, setCustomStatus] = useState(''); const [statusEmoji, setStatusEmoji] = useState(''); const [profileSaveMessage, setProfileSaveMessage] = useState(''); const [shopCategory, setShopCategory] = useState('avatar-decorations'); const [shopSearch, setShopSearch] = useState(''); const [ownedCosmeticIds, setOwnedCosmeticIds] = useState<string[]>([]); const [equippedCosmetics, setEquippedCosmetics] = useState<Record<string, Record<string, string>>>({}); const [roomReactions, setRoomReactions] = useState<MessageReaction[]>([]); const [privateReactions, setPrivateReactions] = useState<MessageReaction[]>([]); const [emojiPicker, setEmojiPicker] = useState<'room' | 'private' | null>(null); const [reactionTarget, setReactionTarget] = useState<{ messageId: string; kind: 'room' | 'private' } | null>(null); const [deviceMode, setDeviceMode] = useState<'mobile' | 'tablet' | 'desktop'>('desktop')
   const rememberRoom = useCallback((code: string) => {
     let previous: string[] = []
     try {
@@ -137,6 +137,7 @@ export default function Page() {
   }
 
   const roomChannel = useRef<RealtimeChannel | null>(null); const privateChannel = useRef<RealtimeChannel | null>(null); const roomTextRef = useRef(''); const roomMessageIdsRef = useRef<Set<string>>(new Set())
+  useEffect(() => { roomTextRef.current = roomText }, [roomText])
 
   useEffect(() => {
     const updateDeviceMode = () => {
@@ -737,14 +738,34 @@ export default function Page() {
   }
   const saveProfile = async () => {
     if (!supabase || !user || user.is_anonymous || busy) return
-    setBusy('profile'); setAuthError('')
-    const { error: profileError } = await supabase.from('profiles').upsert({
-      id: user.id, username: username.trim().toLowerCase(), display_name: displayName.trim(),
-      bio: bio.trim(), pronouns: pronouns.trim(), custom_status: customStatus.trim(), status_emoji: statusEmoji.trim(), avatar_url: avatarUrl || null, profile_banner_url: profileBannerUrl || null, profile_primary_color: profilePrimaryColor, profile_accent_color: profileAccentColor, display_name_font: displayNameFont, display_name_effect: displayNameEffect,
-    })
-    if (profileError) setAuthError(profileError?.code === '23505' ? 'That username is already taken.' : 'Could not save every profile change. Please retry.')
-    else await loadSocial(user)
-    setBusy('')
+    const normalizedUsername = username.trim().toLowerCase()
+    const normalizedDisplayName = displayName.trim()
+    setProfileSaveMessage('')
+    if (!/^[a-z0-9_]{3,32}$/.test(normalizedUsername)) {
+      setAuthError('Username must be 3–32 characters and use only letters, numbers or underscores.')
+      return
+    }
+    if (!normalizedDisplayName || normalizedDisplayName.length > 80) {
+      setAuthError('Display name must contain 1–80 characters.')
+      return
+    }
+    setBusy('profile')
+    setAuthError('')
+    try {
+      const { error: profileError } = await supabase.from('profiles').upsert({
+        id: user.id, username: normalizedUsername, display_name: normalizedDisplayName,
+        bio: bio.trim(), pronouns: pronouns.trim(), custom_status: customStatus.trim(), status_emoji: statusEmoji.trim(), avatar_url: avatarUrl || null, profile_banner_url: profileBannerUrl || null, profile_primary_color: profilePrimaryColor, profile_accent_color: profileAccentColor, display_name_font: displayNameFont, display_name_effect: displayNameEffect,
+      })
+      if (profileError) setAuthError(profileError.code === '23505' ? 'That username is already taken.' : 'Could not save every profile change. Please retry.')
+      else {
+        await loadSocial(user)
+        setProfileSaveMessage('Profile saved. Your updated look is now visible to other members.')
+      }
+    } catch {
+      setAuthError('A network error interrupted the profile save. Check your connection and retry.')
+    } finally {
+      setBusy('')
+    }
   }
   const uploadProfileBanner = async (file?: File) => {
     if (!supabase || !user || user.is_anonymous || !file || busy) return
@@ -752,27 +773,44 @@ export default function Page() {
       setAuthError('Choose a PNG, JPG, or WebP banner under 2 MB.')
       return
     }
-    setBusy('banner'); setAuthError('')
-    const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
-    const path = `${user.id}/banner-${crypto.randomUUID()}.${extension}`
-    const { error } = await supabase.storage.from('avatars').upload(path,file,{contentType:file.type,upsert:false})
-    if (error) setAuthError('Could not upload your profile banner. Please retry.')
-    else {
-      const { data } = supabase.storage.from('avatars').getPublicUrl(path)
-      setProfileBannerUrl(data.publicUrl)
+    setBusy('banner')
+    setAuthError('')
+    try {
+      const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
+      const path = `${user.id}/banner-${crypto.randomUUID()}.${extension}`
+      const { error } = await supabase.storage.from('avatars').upload(path,file,{contentType:file.type,upsert:false})
+      if (error) setAuthError('Could not upload your profile banner. Please retry.')
+      else {
+        const { data } = supabase.storage.from('avatars').getPublicUrl(path)
+        setProfileBannerUrl(data.publicUrl)
+      }
+    } catch {
+      setAuthError('A network error interrupted the banner upload. Check your connection and retry.')
+    } finally {
+      setBusy('')
     }
-    setBusy('')
   }
   const uploadAvatar = async (file?: File) => {
     if (!supabase || !user || user.is_anonymous || !file || busy) return
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) { setAuthError('Choose a PNG, JPG, or WebP image under 2 MB.'); return }
-    setBusy('avatar'); setAuthError('')
-    const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
-    const path = `${user.id}/${crypto.randomUUID()}.${extension}`
-    const { error } = await supabase.storage.from('avatars').upload(path, file, { contentType: file.type, upsert: false })
-    if (error) setAuthError('Could not upload your profile photo. Please retry.')
-    else { const { data } = supabase.storage.from('avatars').getPublicUrl(path); setAvatarUrl(data.publicUrl); const { error: updateError } = await supabase.from('profiles').update({ avatar_url: data.publicUrl }).eq('id', user.id); if (updateError) setAuthError('Photo uploaded, but profile could not be updated. Save your profile to retry.') }
-    setBusy('')
+    setBusy('avatar')
+    setAuthError('')
+    try {
+      const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
+      const path = `${user.id}/${crypto.randomUUID()}.${extension}`
+      const { error } = await supabase.storage.from('avatars').upload(path, file, { contentType: file.type, upsert: false })
+      if (error) setAuthError('Could not upload your profile photo. Please retry.')
+      else {
+        const { data } = supabase.storage.from('avatars').getPublicUrl(path)
+        setAvatarUrl(data.publicUrl)
+        const { error: updateError } = await supabase.from('profiles').update({ avatar_url: data.publicUrl }).eq('id', user.id)
+        if (updateError) setAuthError('Photo uploaded, but profile could not be updated. Save your profile to retry.')
+      }
+    } catch {
+      setAuthError('A network error interrupted the photo upload. Check your connection and retry.')
+    } finally {
+      setBusy('')
+    }
   }
   const sendRequest = async (target: Profile) => { if (!supabase || !user || busy) return; setBusy(target.id); setAuthError(''); const { error } = await supabase.from('friend_requests').insert({ sender_id: user.id, receiver_id: target.id, status: 'pending' }); if (error) setAuthError(error.code === '23505' ? 'A request already exists for this person.' : 'Could not send friend request. Please retry.'); await loadSocial(user); setBusy('') }
   const requestAction = async (name: 'accept_friend_request' | 'reject_friend_request' | 'cancel_friend_request', id: string) => { if (!supabase || !user) return; setBusy(id); const { error } = await supabase.rpc(name, { p_request_id: id }); if (error) setAuthError(error.message); else setRequests((previous) => previous.filter((request) => request.id !== id)); await loadSocial(user); if (!error) setRequests((previous) => previous.filter((request) => request.id !== id)); setBusy('') }
@@ -830,6 +868,7 @@ export default function Page() {
     if (!supabase || !user || !conversation || !body || busy === 'private-send') return
     setBusy('private-send')
     setAuthError('')
+    try {
     const { data: sentMessage, error } = await supabase.from('private_messages')
       .insert({ conversation_id: conversation.id, sender_id: user.id, body })
       .select('id,conversation_id,sender_id,body,created_at').single()
@@ -839,33 +878,52 @@ export default function Page() {
       setPrivateMessages((previous) => mergeById(previous, [sentMessage as PrivateMessage]))
       setPrivateText((current) => current === body ? '' : current)
     }
-    setBusy('')
+    } catch {
+      setAuthError('Could not send private message. Check your connection and retry.')
+    } finally {
+      setBusy('')
+    }
   }
   const collectCosmetic = async (item: typeof SHOP_CATALOG[number]) => {
     if (!supabase || !user || user.is_anonymous || busy || !item) return
     const ids = [item.id, ...item.bundleItems]
     if (ids.every((id) => ownedCosmeticIds.includes(id))) return
     setBusy('collect-' + item.id); setAuthError('')
+    try {
     const { error } = await supabase.from('user_cosmetic_inventory').insert(ids.filter((id) => !ownedCosmeticIds.includes(id)).map((cosmetic_id) => ({ user_id: user.id, cosmetic_id })))
     if (error) setAuthError(error.message.includes('row-level security') ? 'This item is not available to collect on this account.' : 'Could not add this cosmetic to your collection.')
     else setOwnedCosmeticIds((current) => [...new Set([...current, ...ids])])
+    } catch {
+      setAuthError('Could not collect this item. Check your connection and retry.')
+    } finally {
     setBusy('')
+    }
   }
   const equipCosmetic = async (item: typeof SHOP_CATALOG[number]) => {
     if (!supabase || !user || user.is_anonymous || busy || item.category === 'bundles' || !ownedCosmeticIds.includes(item.id)) return
     setBusy('equip-' + item.id); setAuthError('')
+    try {
     const { error } = await supabase.from('user_cosmetic_equipment').upsert({ user_id: user.id, slot: item.category, cosmetic_id: item.id, equipped_at: new Date().toISOString() }, { onConflict: 'user_id,slot' })
     if (error) setAuthError('Could not equip this cosmetic. Check that it is in your collection.')
     else setEquippedCosmetics((current) => ({ ...current, [user.id]: { ...(current[user.id] || {}), [item.category]: item.id } }))
+    } catch {
+      setAuthError('Could not equip this item. Check your connection and retry.')
+    } finally {
     setBusy('')
+    }
   }
   const unequipCosmetic = async (slot: string) => {
     if (!supabase || !user || user.is_anonymous || busy) return
     setBusy('unequip-' + slot)
+    try {
     const { error } = await supabase.from('user_cosmetic_equipment').delete().eq('user_id', user.id).eq('slot', slot)
     if (error) setAuthError('Could not remove this equipped cosmetic.')
     else setEquippedCosmetics((current) => { const next = { ...(current[user.id] || {}) }; delete next[slot]; return { ...current, [user.id]: next } })
+    } catch {
+      setAuthError('Could not remove this item. Check your connection and retry.')
+    } finally {
     setBusy('')
+    }
   }
   const selectedCosmetic = SHOP_CATALOG.find((item) => item.id === decoration)
 
@@ -954,8 +1012,8 @@ export default function Page() {
     const { data: sessionData } = await supabase.auth.getSession()
     const guestDisplayName = guestName.trim() || localStorage.getItem('bubble_guest_display_name') || ''
     if (sessionData.session?.user.is_anonymous && !guestDisplayName) { setRoomError('Set a guest name before reopening this room.'); setRoomLoading(false); return }
-    const { error } = await supabase.rpc('join_chat_room', { p_room_id: code, p_display_name: sessionData.session?.user.is_anonymous ? guestDisplayName : null })
-    if (error) setRoomError(error.message || 'Could not reopen this room. Check your session and try again.')
+    const { data, error } = await supabase.rpc('join_chat_room', { p_room_id: code, p_display_name: sessionData.session?.user.is_anonymous ? guestDisplayName : null })
+    if (error || data !== code) setRoomError('That room code is unavailable or too many join attempts were made. Wait a minute and retry.')
     else {
       setRoom(code); setRoomInput(code); setRoomOpen(true); setActiveView('chat'); setMobileSidebarOpen(false)
       window.history.replaceState({}, '', `?room=${code}`)
@@ -1003,8 +1061,8 @@ export default function Page() {
     setRoomLoading(true); setRoomError('')
     if (!(await ensureRoomSession())) { setRoomLoading(false); return }
     const { data: sessionData } = await supabase.auth.getSession()
-    const { error } = await supabase.rpc('join_chat_room', { p_room_id: next, p_display_name: sessionData.session?.user.is_anonymous ? guestName.trim() : null })
-    if (error) setRoomError('Could not join this room. Check the code and try again.')
+    const { data, error } = await supabase.rpc('join_chat_room', { p_room_id: next, p_display_name: sessionData.session?.user.is_anonymous ? guestName.trim() : null })
+    if (error || data !== next) setRoomError('That room code is unavailable or too many join attempts were made. Wait a minute and retry.')
     else { setRoom(next); setRoomOpen(true); rememberRoom(next); window.history.replaceState({}, '', `?room=${next}`) }
     setRoomLoading(false)
   }
@@ -1170,7 +1228,7 @@ export default function Page() {
                   {roomMessages.filter((message)=>!messageSearch.trim()||message.body.toLowerCase().includes(messageSearch.trim().toLowerCase())).map((m,index,array)=>{const previous=array[index-1];const grouped=previous&&previous.sender_name===m.sender_name&&new Date(m.created_at).getTime()-new Date(previous.created_at).getTime()<300000;const parentMessage=m.parent_message_id?roomMessages.find((message)=>message.id===m.parent_message_id):null;return <article id={'message-'+m.id} key={m.id} className={'message-row '+(grouped?'message-row-grouped':'')}><div className="message-avatar">{grouped?'':m.sender_name.slice(0,1).toUpperCase()}</div><div className="message-body">{!grouped&&<div className="message-meta"><strong>{m.sender_name}</strong><time>{new Date(m.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</time></div>}{m.parent_message_id&&<div className="reply-parent-preview" aria-label="Reply context"><span>↳ Replying to {parentMessage?.sender_name||'a message'}</span><p>{parentMessage?parentMessage.body:'Original message is not available in this view.'}</p></div>}<p>{renderRoomBody(m.body)}</p>{(roomAttachments[m.id]||[]).map((attachment)=><button type="button" key={attachment.id} className="message-attachment" onClick={()=>openRoomAttachment(attachment)}><ImagePlus size={14}/><span>{attachment.file_name}</span><small>{(attachment.size_bytes/1024/1024).toFixed(1)} MB</small></button>)}<div className="message-actions">{renderReactions(m.id,'room')}<button type="button" className="message-reply" onClick={()=>setReplyingTo(m)}>Reply</button></div></div></article>})}
                 </div>
 
-                <form className="message-composer" onSubmit={async(e)=>{e.preventDefault();const body=roomText.trim();if(!supabase||!user||!body||!room||busy==='room-send')return;setBusy('room-send');setRoomError('');const {data:sentMessage,error}=await supabase.from('chat_messages').insert({room_id:room,body,parent_message_id:replyingTo?.id||null,channel_id:activeChannelId||null}) .select('id,room_id,sender_id,sender_name,body,channel_id,parent_message_id,reaction,created_at').single();if(error||!sentMessage){setRoomError(error?.message||'Message was not sent. Please retry.')}else{setRoomMessages((previous)=>mergeById(previous,[sentMessage as RoomMessage]));if(roomTextRef.current===body){roomTextRef.current='';setRoomText('');setMentionQuery(null);setReplyingTo(null)}}setBusy('') }}>{replyingTo&&<div className="replying-banner"><span>Replying to {replyingTo.sender_name}</span><button type="button" onClick={()=>setReplyingTo(null)} aria-label="Cancel reply"><X size={14}/></button></div>}<label className="composer-attachment" title="Attach a file"><ImagePlus size={17}/><input type="file" accept="image/png,image/jpeg,image/webp,application/pdf,text/plain" disabled={!!busy} onChange={(e)=>{const file=e.target.files?.[0];void uploadRoomAttachment(file);e.currentTarget.value=''}}/></label><button type="button" className="composer-emoji" aria-label="Insert emoji" onClick={()=>{setReactionTarget(null);setEmojiPicker(emojiPicker==='room'?null:'room')}}>😊</button><input value={roomText} onChange={(e)=>{const value=e.target.value;roomTextRef.current=value;setRoomText(value);const match=value.match(/(?:^|\s)@([^@]*)$/);setMentionQuery(match?match[1]:null)}} placeholder={'Message #'+room} aria-label="Room message"/>{mentionQuery!==null&&roomMembers.filter((member)=>member.user_id!==user?.id&&member.display_name.toLowerCase().includes(mentionQuery.trim().toLowerCase())).length>0&&<div className="mention-suggestions" role="listbox" aria-label="Mention a room member">{roomMembers.filter((member)=>member.user_id!==user?.id&&member.display_name.toLowerCase().includes(mentionQuery.trim().toLowerCase())).slice(0,5).map((member)=><button type="button" key={member.user_id} role="option" onClick={()=>{const prefix=roomText.replace(/(^|\s)@[^@]*$/,'$1');setRoomText(prefix+'@'+member.display_name+' ');setMentionQuery(null)}}><span className="avatar-small">{member.display_name.slice(0,1).toUpperCase()}</span>{member.display_name}</button>)}</div>}<button disabled={!roomText.trim()} aria-label="Send room message"><Send size={18}/></button>{renderEmojiPicker('room')}</form>
+                <form className="message-composer" onSubmit={async(e)=>{e.preventDefault();const body=roomText.trim();if(!supabase||!user||!body||!room||busy==='room-send')return;setBusy('room-send');setRoomError('');try{const {data:sentMessage,error}=await supabase.from('chat_messages').insert({room_id:room,body,parent_message_id:replyingTo?.id||null,channel_id:activeChannelId||null}) .select('id,room_id,sender_id,sender_name,body,channel_id,parent_message_id,reaction,created_at').single();if(error||!sentMessage){setRoomError(error?.message||'Message was not sent. Please retry.')}else{setRoomMessages((previous)=>mergeById(previous,[sentMessage as RoomMessage]));if(roomTextRef.current.trim()===body){roomTextRef.current='';setRoomText('');setMentionQuery(null);setReplyingTo(null)}}}catch{setRoomError('Could not send message. Check your connection and retry.')}finally{setBusy('')} }}>{replyingTo&&<div className="replying-banner"><span>Replying to {replyingTo.sender_name}</span><button type="button" onClick={()=>setReplyingTo(null)} aria-label="Cancel reply"><X size={14}/></button></div>}<label className="composer-attachment" title="Attach a file"><ImagePlus size={17}/><input type="file" accept="image/png,image/jpeg,image/webp,application/pdf,text/plain" disabled={!!busy} onChange={(e)=>{const file=e.target.files?.[0];void uploadRoomAttachment(file);e.currentTarget.value=''}}/></label><button type="button" className="composer-emoji" aria-label="Insert emoji" onClick={()=>{setReactionTarget(null);setEmojiPicker(emojiPicker==='room'?null:'room')}}>😊</button><input value={roomText} onChange={(e)=>{const value=e.target.value;roomTextRef.current=value;setRoomText(value);const match=value.match(/(?:^|\s)@([^@]*)$/);setMentionQuery(match?match[1]:null)}} placeholder={'Message #'+room} aria-label="Room message"/>{mentionQuery!==null&&roomMembers.filter((member)=>member.user_id!==user?.id&&member.display_name.toLowerCase().includes(mentionQuery.trim().toLowerCase())).length>0&&<div className="mention-suggestions" role="listbox" aria-label="Mention a room member">{roomMembers.filter((member)=>member.user_id!==user?.id&&member.display_name.toLowerCase().includes(mentionQuery.trim().toLowerCase())).slice(0,5).map((member)=><button type="button" key={member.user_id} role="option" onClick={()=>{const prefix=roomText.replace(/(^|\s)@[^@]*$/,'$1');setRoomText(prefix+'@'+member.display_name+' ');setMentionQuery(null)}}><span className="avatar-small">{member.display_name.slice(0,1).toUpperCase()}</span>{member.display_name}</button>)}</div>}<button disabled={!roomText.trim()} aria-label="Send room message"><Send size={18}/></button>{renderEmojiPicker('room')}</form>
               </>:conversation?<>
                 <div className="conversation-banner compact"><div className="profile-heading"><span className="avatar-large">{other?.avatar_url?<img src={other.avatar_url} alt=""/>:(other?.display_name||'?').slice(0,1).toUpperCase()}</span><div><h1>{other?.display_name||'Private conversation'}</h1><p>@{other?.username||'member'} · Private messages</p></div></div><div className="conversation-actions"><button className="discord-secondary" onClick={()=>setActiveView('friends')}><Users size={16}/> Friends</button><button className="discord-danger" disabled={!!busy} onClick={()=>toggleBlockUser(otherId)}>{blockedUsers.includes(otherId)?'Unblock':'Block'}</button></div></div>
                 <div className="message-feed" aria-live="polite">
@@ -1193,20 +1251,34 @@ export default function Page() {
 
           {activeView==='discover'&&<div className="page-stage"><div className="page-intro"><div><p className="eyebrow">FIND YOUR PEOPLE</p><h1>Discover</h1><p>Search public profiles by username or display name.</p></div></div>{user?.is_anonymous?<div className="notice-panel">Sign in with a registered account to send friend requests.</div>:<><div className="discover-search"><Search size={18}/><input value={search} onChange={(e)=>setSearch(e.target.value)} placeholder="Search usernames or display names"/></div>{results.length===0?<div className="empty-panel"><Compass size={30}/><h2>Search for someone</h2><p>Type a name or username to find people and send a request.</p></div>:<div className="people-list">{results.map((p)=><div className="person-row" key={p.id}><span className="avatar-large">{p.avatar_url?<img src={p.avatar_url} alt=""/>:p.display_name.slice(0,1).toUpperCase()}</span><div className="person-copy"><strong>{p.display_name}</strong><small>@{p.username}</small></div><button className="discord-secondary" onClick={()=>sendRequest(p)} disabled={!!busy||friendships.some((f)=>(f.user_a===user?.id&&f.user_b===p.id)||(f.user_b===user?.id&&f.user_a===p.id))||requests.some((r)=>(r.sender_id===user?.id&&r.receiver_id===p.id)||(r.receiver_id===user?.id&&r.sender_id===p.id))}><UserPlus size={16}/>{friends.some((friend)=>friend.id===p.id)?'Friends':requests.some((r)=>(r.sender_id===user?.id&&r.receiver_id===p.id)||(r.receiver_id===user?.id&&r.sender_id===p.id))?'Request pending':'Add friend'}</button></div>)}</div>}</>}</div>}
 
-          {activeView==='profile'&&<div className="page-stage"><div className="page-intro"><div><p className="eyebrow">ACCOUNT</p><h1>Profile and settings</h1><p>Update how people see you across Bubble Chat.</p></div><button type="button" className="discord-secondary" onClick={()=>setActiveView('shop')}><Sparkles size={15}/> Customize profile</button></div>{user?.is_anonymous?<div className="notice-panel">Guest profiles are temporary. Create an account to save a profile photo, username and bio.</div>:<div className={'profile-editor '+(equippedCosmetics[user?.id||'']?.['profile-frames']?'profile-frame-active ':'')+(equippedCosmetics[user?.id||'']?.['profile-effects']?'profile-effect-active':'')}>{equippedCosmetics[user?.id||'']?.['profile-effects']&&<div className="profile-edit-effect"><ShopCosmeticArt category="profile-effects" index={Number((equippedCosmetics[user?.id||'']?.['profile-effects']||'').slice(-2))-1} name="Equipped profile effect"/></div>}{equippedCosmetics[user?.id||'']?.['profile-frames']&&<div className="profile-edit-frame"><ShopCosmeticArt category="profile-frames" index={Number((equippedCosmetics[user?.id||'']?.['profile-frames']||'').slice(-2))-1} name="Equipped profile frame"/></div>}<div className="profile-cover" style={{backgroundImage:profileBannerUrl?`linear-gradient(90deg,#11182bcc,#11182b55),url("${profileBannerUrl}")`:undefined,backgroundColor:profilePrimaryColor}}><Sparkles size={22}/><span>YOUR BUBBLE PROFILE</span></div><div className="profile-edit-body"><div className={'profile-edit-avatar '+(equippedCosmetics[user?.id||'']?.['avatar-decorations']?'avatar-decoration-active':'')}>{avatarUrl?<img src={avatarUrl} alt="Profile avatar"/>:(displayName||username||'B') .slice(0,1).toUpperCase()}{equippedCosmetics[user?.id||'']?.['avatar-decorations']&&<ShopCosmeticArt category="avatar-decorations" index={Number((equippedCosmetics[user?.id||'']?.['avatar-decorations']||'').slice(-2))-1} name="Equipped avatar decoration" className="profile-edit-avatar-art"/>}</div><div className="profile-cosmetic-preview"><div className="profile-edit-nameplate">{equippedCosmetics[user?.id||'']?.['nameplates']&&<ShopCosmeticArt category="nameplates" index={Number((equippedCosmetics[user?.id||'']?.['nameplates']||'').slice(-2))-1} name="Equipped nameplate"/>}<strong className={`profile-display-name font-${displayNameFont} effect-${displayNameEffect} ${equippedCosmetics[user?.id||'']?.['nameplates']?'nameplate-active':''}`} style={{color:profileAccentColor}}>{displayName||username||'Your name'}</strong></div><small>{SHOP_CATALOG.find((item)=>item.id===equippedCosmetics[user?.id||'']?.['profile-effects'])?.name||'No profile effect equipped'}</small></div><label className="discord-secondary upload-control"><ImagePlus size={16}/> Change avatar<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e)=>uploadAvatar(e.target.files?.[0])}/></label><div className="profile-fields"><label>Display name<input value={displayName} onChange={(e)=>setDisplayName(e.target.value)} maxLength={80}/></label><label>Username<input value={username} onChange={(e)=>setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g,'').slice(0,32))} maxLength={32}/></label><label>Pronouns <input value={pronouns} onChange={(e)=>setPronouns(e.target.value)} placeholder="e.g. they/them" maxLength={40}/></label><label>About me<textarea value={bio} onChange={(e)=>setBio(e.target.value)} maxLength={190} rows={4} placeholder="Tell people a little about yourself…"/><small className="profile-character-count">{bio.length}/190</small></label><label>Custom status <input value={customStatus} onChange={(e)=>setCustomStatus(e.target.value)} maxLength={128} placeholder="What are you up to?"/><small className="profile-character-count">{customStatus.length}/128</small></label><label>Status emoji <input value={statusEmoji} onChange={(e)=>setStatusEmoji(e.target.value)} maxLength={8} placeholder="✨"/></label></div><section className="profile-live-preview" aria-label="Live profile preview"><div className="profile-live-cover" style={{backgroundImage:profileBannerUrl?`linear-gradient(90deg,#11182b99,#11182b22),url(\"${profileBannerUrl}\")`:undefined,backgroundColor:profilePrimaryColor}}/><div className="profile-live-content"><span className="profile-live-avatar">{avatarUrl?<img src={avatarUrl} alt=""/>:(displayName||username||'B').slice(0,1).toUpperCase()}</span><div className="profile-live-identity"><strong className={`profile-display-name font-${displayNameFont} effect-${displayNameEffect}`} style={{color:profileAccentColor}}>{displayName||'Your display name'}</strong><small>@{username||'username'} {pronouns?`· ${pronouns}`:''}</small>{customStatus&&<p>{statusEmoji||'💬'} {customStatus}</p>}</div><div className="profile-live-bio">{bio||'Your About Me will appear here.'}</div></div></section>
+          {activeView==='profile'&&<div className="page-stage"><div className="page-intro"><div><p className="eyebrow">ACCOUNT</p><h1>Profile and settings</h1><p>Update how people see you across Bubble Chat.</p></div><button type="button" className="discord-secondary" onClick={()=>setActiveView('shop')}><Sparkles size={15}/> Customize profile</button></div>{user?.is_anonymous?<div className="notice-panel">Guest profiles are temporary. Create an account to save a profile photo, username and bio.</div>:<div className={'profile-editor '+(equippedCosmetics[user?.id||'']?.['profile-frames']?'profile-frame-active ':'')+(equippedCosmetics[user?.id||'']?.['profile-effects']?'profile-effect-active':'')}>{equippedCosmetics[user?.id||'']?.['profile-effects']&&<div className="profile-edit-effect"><ShopCosmeticArt category="profile-effects" index={Number((equippedCosmetics[user?.id||'']?.['profile-effects']||'').slice(-2))-1} name="Equipped profile effect"/></div>}{equippedCosmetics[user?.id||'']?.['profile-frames']&&<div className="profile-edit-frame"><ShopCosmeticArt category="profile-frames" index={Number((equippedCosmetics[user?.id||'']?.['profile-frames']||'').slice(-2))-1} name="Equipped profile frame"/></div>}<div className="profile-cover" style={{backgroundImage:profileBannerUrl?`linear-gradient(90deg,#11182bcc,#11182b55),url("${profileBannerUrl}")`:undefined,backgroundColor:profilePrimaryColor}}><Sparkles size={22}/><span>YOUR BUBBLE PROFILE</span></div><div className="profile-edit-body"><div className={'profile-edit-avatar '+(equippedCosmetics[user?.id||'']?.['avatar-decorations']?'avatar-decoration-active':'')}>{avatarUrl?<img src={avatarUrl} alt="Profile avatar"/>:(displayName||username||'B') .slice(0,1).toUpperCase()}{equippedCosmetics[user?.id||'']?.['avatar-decorations']&&<ShopCosmeticArt category="avatar-decorations" index={Number((equippedCosmetics[user?.id||'']?.['avatar-decorations']||'').slice(-2))-1} name="Equipped avatar decoration" className="profile-edit-avatar-art"/>}</div><div className="profile-cosmetic-preview"><div className="profile-edit-nameplate">{equippedCosmetics[user?.id||'']?.['nameplates']&&<ShopCosmeticArt category="nameplates" index={Number((equippedCosmetics[user?.id||'']?.['nameplates']||'').slice(-2))-1} name="Equipped nameplate"/>}<strong className={`profile-display-name font-${displayNameFont} effect-${displayNameEffect} ${equippedCosmetics[user?.id||'']?.['nameplates']?'nameplate-active':''}`} style={{color:profileAccentColor}}>{displayName||username||'Your name'}</strong></div><small>{SHOP_CATALOG.find((item)=>item.id===equippedCosmetics[user?.id||'']?.['profile-effects'])?.name||'No profile effect equipped'}</small></div><label className="discord-secondary upload-control"><ImagePlus size={16}/> Change avatar<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e)=>uploadAvatar(e.target.files?.[0])}/></label><div className="profile-fields"><label>Display name<input aria-label="Display name" value={displayName} onChange={(e)=>setDisplayName(e.target.value)} maxLength={80}/><small className="profile-character-count">{displayName.length}/80</small></label><label>Username<input value={username} onChange={(e)=>setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g,'').slice(0,32))} maxLength={32}/><small className="profile-character-count">{username.length}/32 · letters, numbers and underscores</small></label><label>Pronouns <input value={pronouns} onChange={(e)=>setPronouns(e.target.value)} placeholder="e.g. they/them" maxLength={40}/></label><label>About me<textarea value={bio} onChange={(e)=>setBio(e.target.value)} maxLength={190} rows={4} placeholder="Tell people a little about yourself…"/><small className="profile-character-count">{bio.length}/190</small></label><label>Custom status <input value={customStatus} onChange={(e)=>setCustomStatus(e.target.value)} maxLength={128} placeholder="What are you up to?"/><small className="profile-character-count">{customStatus.length}/128</small></label><div className="profile-status-emoji-field"><label>Status emoji<input value={statusEmoji} onChange={(e)=>setStatusEmoji(e.target.value)} maxLength={8} placeholder="✨"/></label><div className="profile-emoji-options" aria-label="Quick status emoji choices">{['✨','🎮','🎧','💬','🌙','🔥','💜'].map((emoji)=><button type="button" key={emoji} aria-label={'Use '+emoji+' as status emoji'} aria-pressed={statusEmoji===emoji} className={statusEmoji===emoji?'is-selected':''} onClick={()=>setStatusEmoji(emoji)}>{emoji}</button>)}</div></div></div><section className="profile-live-preview" aria-label="Live profile preview" style={{backgroundColor:profilePrimaryColor,borderColor:profileAccentColor}}>
+  <div className="profile-live-preview-label"><span>LIVE PREVIEW</span><small>Updates as you customise</small></div>
+  {equippedCosmetics[user?.id||'']?.['profile-effects']&&<div className="profile-live-effect"><ShopCosmeticArt category="profile-effects" index={Number((equippedCosmetics[user?.id||'']?.['profile-effects']||'').slice(-2))-1} name="Equipped profile effect"/></div>}
+  {equippedCosmetics[user?.id||'']?.['profile-frames']&&<div className="profile-live-frame"><ShopCosmeticArt category="profile-frames" index={Number((equippedCosmetics[user?.id||'']?.['profile-frames']||'').slice(-2))-1} name="Equipped profile frame"/></div>}
+  <div className="profile-live-cover" style={{backgroundImage:profileBannerUrl?'linear-gradient(90deg,#11182b99,#11182b22),url("'+profileBannerUrl+'")':undefined,backgroundColor:profilePrimaryColor}}/>
+  <div className="profile-live-content">
+    <span className="profile-live-avatar">{avatarUrl?<img src={avatarUrl} alt="Profile avatar preview"/>:(displayName||username||'B').slice(0,1).toUpperCase()}{equippedCosmetics[user?.id||'']?.['avatar-decorations']&&<ShopCosmeticArt category="avatar-decorations" index={Number((equippedCosmetics[user?.id||'']?.['avatar-decorations']||'').slice(-2))-1} name="Equipped avatar decoration" className="profile-live-avatar-art"/>}</span>
+    <div className="profile-live-identity">
+      <div className="profile-live-nameplate">{equippedCosmetics[user?.id||'']?.['nameplates']&&<ShopCosmeticArt category="nameplates" index={Number((equippedCosmetics[user?.id||'']?.['nameplates']||'').slice(-2))-1} name="Equipped nameplate"/>}<strong className={"profile-display-name font-"+displayNameFont+" effect-"+displayNameEffect} style={{color:profileAccentColor}}>{displayName||'Your display name'}</strong></div>
+      <small>@{username||'username'} {pronouns?'· '+pronouns:''}</small>
+      {customStatus&&<p>{statusEmoji||'💬'} {customStatus}</p>}
+    </div>
+    <div className="profile-live-bio">{bio||'Your About Me will appear here.'}</div>
+  </div>
+</section>
                   <section className="profile-appearance-controls" aria-label="Profile appearance">
-                    <div className="profile-control-heading"><strong>Profile appearance</strong><small>Choose the colours and name treatment shown on your profile.</small></div>
+                    <div className="profile-control-heading"><strong>Profile appearance</strong><small>Choose the colours and name treatment shown on your profile.</small></div><div className="profile-color-presets" aria-label="Colour themes">{[{label:'Violet',primary:'#5865f2',accent:'#bca7ff'},{label:'Ocean',primary:'#176b87',accent:'#8de4f2'},{label:'Rose',primary:'#81466f',accent:'#ffc0dd'},{label:'Ember',primary:'#8a4b32',accent:'#ffc28b'}].map((preset)=><button type="button" key={preset.label} className={'profile-preset-swatch '+(profilePrimaryColor===preset.primary&&profileAccentColor===preset.accent?'is-active':'')} aria-pressed={profilePrimaryColor===preset.primary&&profileAccentColor===preset.accent} onClick={()=>{setProfilePrimaryColor(preset.primary);setProfileAccentColor(preset.accent)}}><span style={{background:'linear-gradient(135deg,'+preset.primary+','+preset.accent+')'}}/><small>{preset.label}</small></button>)}</div>
                     <div className="profile-color-row">
                       <label>Primary colour<input aria-label="Profile primary colour" type="color" value={profilePrimaryColor} onChange={(e)=>setProfilePrimaryColor(e.target.value)}/></label>
                       <label>Accent colour<input aria-label="Profile accent colour" type="color" value={profileAccentColor} onChange={(e)=>setProfileAccentColor(e.target.value)}/></label>
                     </div>
-                    <label className="profile-banner-upload">Profile banner <span>{profileBannerUrl?'Change banner':'Upload banner'}</span><input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e)=>void uploadProfileBanner(e.target.files?.[0])}/></label>
+                    <div className="profile-banner-actions"><label className="profile-banner-upload">Profile banner <span>{busy==='banner'?'Uploading…':profileBannerUrl?'Change banner':'Upload banner'}</span><input type="file" accept="image/png,image/jpeg,image/webp" disabled={!!busy} onChange={(e)=>{void uploadProfileBanner(e.target.files?.[0]);e.currentTarget.value=''}}/></label>{profileBannerUrl&&<button type="button" className="profile-banner-remove" onClick={()=>setProfileBannerUrl('')}>Remove banner</button>}</div>
                     <div className="profile-style-row">
                       <label>Display name font<select aria-label="Display name font" value={displayNameFont} onChange={(e)=>setDisplayNameFont(e.target.value)}><option value="default">Classic</option><option value="serif">Serif</option><option value="mono">Monospace</option><option value="rounded">Rounded</option></select></label>
                       <label>Name effect<select aria-label="Display name effect" value={displayNameEffect} onChange={(e)=>setDisplayNameEffect(e.target.value)}><option value="none">None</option><option value="glow">Soft glow</option><option value="gradient">Violet gradient</option><option value="outline">Outline</option></select></label>
                     </div>
                   </section>
-                  <div className="profile-actions"><button className="discord-danger" onClick={signOut}>Sign out</button><button className="discord-primary" onClick={saveProfile} disabled={!!busy}>{busy==='profile'?'Saving…':'Save changes'}</button></div></div></div>}</div>}
+                  {profileSaveMessage&&<p className="profile-save-message" role="status" aria-live="polite">{profileSaveMessage}</p>}<div className="profile-actions"><button className="discord-danger" onClick={signOut}>Sign out</button><button className="discord-primary" onClick={saveProfile} disabled={!!busy}>{busy==='profile'?'Saving…':'Save changes'}</button></div></div></div>}</div>}
           {activeView==='settings'&&<div className="page-stage settings-stage"><div className="page-intro"><div><p className="eyebrow">PREFERENCES</p><h1>Settings</h1><p>Manage your account and Bubble Chat workspace.</p></div></div><div className="settings-group"><p className="settings-group-label">ACCOUNT</p><button className="settings-row" onClick={()=>setActiveView('profile')}><span className="settings-row-icon"><CircleUserRound size={19}/></span><span><strong>Profile customisation</strong><small>Avatar, display name, bio and decoration</small></span><ChevronRight size={18}/></button><button className="settings-row" onClick={()=>setActiveView('friends')}><span className="settings-row-icon"><Users size={19}/></span><span><strong>Friends and requests</strong><small>Manage your connections</small></span><ChevronRight size={18}/></button></div><div className="settings-group"><p className="settings-group-label">PERSONALISATION</p><button className="settings-row" onClick={()=>setActiveView('shop')}><span className="settings-row-icon"><Store size={19}/></span><span><strong>Shop and decorations</strong><small>Browse profile cosmetics</small></span><ChevronRight size={18}/></button><div className="settings-row settings-static"><span className="settings-row-icon"><Palette size={19}/></span><span><strong>Theme</strong><small>Discord-inspired dark palette</small></span><span className="settings-value">Current</span></div></div><div className="settings-group"><p className="settings-group-label">NOTIFICATIONS</p>{([
   ['room_messages','Room messages','New messages in rooms you joined'],
   ['mentions','Mentions','When someone tags your display name or username'],
