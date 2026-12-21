@@ -889,26 +889,41 @@ export default function Page() {
     const ids = [item.id, ...item.bundleItems]
     if (ids.every((id) => ownedCosmeticIds.includes(id))) return
     setBusy('collect-' + item.id); setAuthError('')
+    try {
     const { error } = await supabase.from('user_cosmetic_inventory').insert(ids.filter((id) => !ownedCosmeticIds.includes(id)).map((cosmetic_id) => ({ user_id: user.id, cosmetic_id })))
     if (error) setAuthError(error.message.includes('row-level security') ? 'This item is not available to collect on this account.' : 'Could not add this cosmetic to your collection.')
     else setOwnedCosmeticIds((current) => [...new Set([...current, ...ids])])
+    } catch {
+      setAuthError('Could not collect this item. Check your connection and retry.')
+    } finally {
     setBusy('')
+    }
   }
   const equipCosmetic = async (item: typeof SHOP_CATALOG[number]) => {
     if (!supabase || !user || user.is_anonymous || busy || item.category === 'bundles' || !ownedCosmeticIds.includes(item.id)) return
     setBusy('equip-' + item.id); setAuthError('')
+    try {
     const { error } = await supabase.from('user_cosmetic_equipment').upsert({ user_id: user.id, slot: item.category, cosmetic_id: item.id, equipped_at: new Date().toISOString() }, { onConflict: 'user_id,slot' })
     if (error) setAuthError('Could not equip this cosmetic. Check that it is in your collection.')
     else setEquippedCosmetics((current) => ({ ...current, [user.id]: { ...(current[user.id] || {}), [item.category]: item.id } }))
+    } catch {
+      setAuthError('Could not equip this item. Check your connection and retry.')
+    } finally {
     setBusy('')
+    }
   }
   const unequipCosmetic = async (slot: string) => {
     if (!supabase || !user || user.is_anonymous || busy) return
     setBusy('unequip-' + slot)
+    try {
     const { error } = await supabase.from('user_cosmetic_equipment').delete().eq('user_id', user.id).eq('slot', slot)
     if (error) setAuthError('Could not remove this equipped cosmetic.')
     else setEquippedCosmetics((current) => { const next = { ...(current[user.id] || {}) }; delete next[slot]; return { ...current, [user.id]: next } })
+    } catch {
+      setAuthError('Could not remove this item. Check your connection and retry.')
+    } finally {
     setBusy('')
+    }
   }
   const selectedCosmetic = SHOP_CATALOG.find((item) => item.id === decoration)
 
