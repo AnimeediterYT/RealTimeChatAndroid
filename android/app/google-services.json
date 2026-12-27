@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "611812191884",
+    "project_id": "bubble-chat-4cafd",
+    "storage_bucket": "bubble-chat-4cafd.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:611812191884:android:c0ab9642479a9246b895a9",
+        "android_client_info": {
+          "package_name": "com.dropchat.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBCr0NOWlEYRHg8i4sBS8ZX6DLr0fDO5zA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
