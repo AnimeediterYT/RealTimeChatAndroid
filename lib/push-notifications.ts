@@ -2,6 +2,8 @@ import { Capacitor } from '@capacitor/core'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 const CHANNEL_ID = 'bubble-chat-default'
+const tokenStorageKey = (userId: string) => `bubble_push_token:${userId}`
+let currentRegistration: { userId: string; token: string } | null = null
 
 type ListenerHandle = { remove: () => Promise<void> }
 
@@ -18,13 +20,23 @@ export async function registerPushNotifications(
 
   listeners.push(await PushNotifications.addListener('registration', async ({ value }) => {
     if (!value) return
-    const { error } = await supabase.from('push_devices').upsert({
-      user_id: userId,
-      token: value,
-      platform: 'android',
-      last_seen_at: new Date().toISOString(),
-    }, { onConflict: 'user_id,token' })
-    if (error) console.error('Could not save Bubble Chat push token:', error.message)
+    currentRegistration = { userId, token: value }
+    try {
+      localStorage.setItem(tokenStorageKey(userId), value)
+    } catch {
+      // The in-memory registration still permits a precise sign-out cleanup.
+    }
+    try {
+      const { error } = await supabase.from('push_devices').upsert({
+        user_id: userId,
+        token: value,
+        platform: 'android',
+        last_seen_at: new Date().toISOString(),
+      }, { onConflict: 'user_id,token' })
+      if (error) console.error('Could not save Bubble Chat push token:', error.message)
+    } catch (error) {
+      console.error('Could not save Bubble Chat push token:', error)
+    }
   }))
 
   listeners.push(await PushNotifications.addListener('registrationError', ({ error }) => {
@@ -75,15 +87,41 @@ export async function unregisterPushNotifications(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<void> {
-  const { error } = await supabase.from('push_devices').delete().eq('user_id', userId)
-  if (error) console.error('Could not remove Bubble Chat push token:', error.message)
+  // A web logout must never remove Android tokens registered on other devices.
+  if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') return
 
-  if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android') {
+  let token: string | null = null
+  try {
+    token = localStorage.getItem(tokenStorageKey(userId))
+  } catch {
+    // Fall back to the current in-memory registration below.
+  }
+  if (!token && currentRegistration?.userId === userId) token = currentRegistration.token
+
+  if (token) {
     try {
-      const { PushNotifications } = await import('@capacitor/push-notifications')
-      await PushNotifications.unregister()
+      const { error } = await supabase.from('push_devices')
+        .delete()
+        .eq('user_id', userId)
+        .eq('token', token)
+      if (error) console.error('Could not remove this Bubble Chat push token:', error.message)
     } catch (error) {
-      console.warn('Could not unregister Bubble Chat push token:', error)
+      console.error('Could not remove this Bubble Chat push token:', error)
     }
+    try {
+      localStorage.removeItem(tokenStorageKey(userId))
+    } catch {
+      // Local cleanup is best-effort; the database delete is scoped to this token.
+    }
+  } else {
+    console.warn('Bubble Chat could not identify the current device token; other device registrations were left untouched.')
+  }
+
+  if (currentRegistration?.userId === userId) currentRegistration = null
+  try {
+    const { PushNotifications } = await import('@capacitor/push-notifications')
+    await PushNotifications.unregister()
+  } catch (error) {
+    console.warn('Could not unregister Bubble Chat push token:', error)
   }
 }

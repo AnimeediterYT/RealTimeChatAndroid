@@ -3,14 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@12.3.4",
-  "pnpm": {
-    "overrides": {
-      "nanoid": "3.3.18",
-      "browserslist": "4.28.7",
-      "source-map-js": "1.2.2",
-      "baseline-browser-mapping": "2.11.0"
-    }
-  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -19,7 +11,8 @@
     "cap:open": "cap open android",
     "android:build": "pnpm build && cap sync android && cd android && ./gradlew assembleDebug",
     "typecheck": "tsc --noEmit",
-    "qa:mobile": "node scripts/run-mobile-qa.mjs"
+    "qa:mobile": "node scripts/run-mobile-qa.mjs",
+    "qa:security": "node scripts/run-security-qa.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",

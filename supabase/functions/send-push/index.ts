@@ -186,12 +186,28 @@ Deno.serve(async (request: Request) => {
       )
       if (response.ok) return { sent: true, stale: false }
 
-      const errorText = await response.text()
-      const stale = response.status === 404 || errorText.includes('UNREGISTERED')
+      // A generic 404 can mean the Firebase project or endpoint is misconfigured.
+      // Only remove a token when FCM explicitly identifies it as unregistered.
+      let stale = false
+      try {
+        const errorBody = await response.json() as {
+          error?: { details?: Array<{ '@type'?: string; errorCode?: string }> }
+        }
+        stale = Array.isArray(errorBody.error?.details) && errorBody.error.details.some(
+          (detail) => detail['@type'] === 'type.googleapis.com/google.firebase.fcm.v1.FcmError'
+            && detail.errorCode === 'UNREGISTERED',
+        )
+      } catch {
+        // Non-JSON and transient errors must not delete a device registration.
+      }
       if (stale) {
-        await supabase.from('push_devices').delete()
+        const { error } = await supabase.from('push_devices').delete()
           .eq('user_id', record.user_id!)
           .eq('token', token)
+        if (error) {
+          console.warn('Could not remove an unregistered FCM token.')
+          stale = false
+        }
       }
       console.warn('FCM delivery failed for one device:', response.status)
       return { sent: false, stale }
